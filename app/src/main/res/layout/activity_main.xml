@@ -91,7 +91,7 @@
                 <TextView android:id="@+id/txtStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:layout_marginBottom="10dp" android:text="Tap slot untuk aksi, tahan lama untuk ganti slot." android:textColor="#E2E8F0" android:textSize="12sp" />
 
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
-                    <Button android:id="@+id/btnSelectBatch" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Foto / Video" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
+                    <Button android:id="@+id/btnSelectBatch" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Foto Stiker" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
                     <Button android:id="@+id/btnVideoToGif" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:text="Video ke GIF" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
                     <Button android:id="@+id/btnSoundClip" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Klip Bersuara" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
                 </LinearLayout>

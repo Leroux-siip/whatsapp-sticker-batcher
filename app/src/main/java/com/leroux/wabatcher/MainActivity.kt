@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private var updatingSpinner = false
     private var pendingSlotIndex = -1
     private var pendingVideoForAudio: File? = null
+    private var videoPickMode = 0
 
     private lateinit var btnTabSticker: Button
     private lateinit var btnTabMeme: Button
@@ -70,9 +71,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val pickVideoOnly = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val mode = videoPickMode; videoPickMode = 0
         uri?.let { u ->
             val f = File(File(cacheDir, "temp_vid").apply { mkdirs() }, "src_${System.currentTimeMillis()}.mp4")
-            if (copyUriToFile(u, f)) showVideoActionDialog(f, null)
+            if (!copyUriToFile(u, f)) { Toast.makeText(this, "Gagal baca video.", Toast.LENGTH_LONG).show(); return@let }
+            when (mode) {
+                1 -> convertVideoToGif(f)
+                2 -> createSoundClip(f, null, true)
+                3 -> { pendingVideoForAudio = f; pickAudioForClip.launch(arrayOf("audio/mp4", "audio/aac", "video/mp4")) }
+                else -> showVideoActionDialog(f, null)
+            }
         }
     }
 
@@ -186,11 +194,19 @@ class MainActivity : AppCompatActivity() {
             val packId = packIds[currentPackIndex]
             val tmpDir = File(cacheDir, "temp_in").apply { mkdirs() }
             val outDir = File(filesDir, "packs/$packId").apply { deleteRecursively(); mkdirs() }
-            val paths = imgs.mapIndexedNotNull { idx, u ->
-                val f = File(tmpDir, "in_$idx.img")
-                if (copyUriToFile(u, f)) f.absolutePath else null
-            }
-            if (paths.isNotEmpty()) runRustBatch(paths, outDir, 0)
+            txtStatus.text = "Menyiapkan ${imgs.size} gambar..."
+            Thread {
+                val paths = imgs.mapIndexedNotNull { idx, u ->
+                    val png = File(tmpDir, "in_$idx.png")
+                    val bmp = decodeSampled(u, 1024)
+                    if (bmp != null) { saveBitmapPng(bmp, png); bmp.recycle(); png.absolutePath }
+                    else { val raw = File(tmpDir, "in_$idx.img"); if (copyUriToFile(u, raw)) raw.absolutePath else null }
+                }
+                runOnUiThread {
+                    if (paths.isNotEmpty()) runRustBatch(paths, outDir, 0)
+                    else txtStatus.text = "Format gambar tidak didukung."
+                }
+            }.start()
         }
         if (vids.isNotEmpty()) {
             val f = File(File(cacheDir, "temp_vid").apply { mkdirs() }, "shared_${System.currentTimeMillis()}.mp4")
@@ -269,13 +285,20 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Kembali ke 3 aset default!", Toast.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.btnSelectBatch).setOnClickListener {
-            pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+            pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         findViewById<Button>(R.id.btnVideoToGif).setOnClickListener {
+            videoPickMode = 1
             pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
         }
         findViewById<Button>(R.id.btnSoundClip).setOnClickListener {
+            videoPickMode = 2
             pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        }
+        findViewById<Button>(R.id.btnSoundClip).setOnLongClickListener {
+            videoPickMode = 3
+            pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            true
         }
         findViewById<Button>(R.id.btnAddToWa).setOnClickListener {
             if (!requirePackMeta()) return@setOnClickListener
@@ -520,7 +543,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showVideoActionDialog(file: File, slot: SlotHolder?) {
         val opts = arrayOf(
-            if (slot != null) (if (slot.isMuted) "Nyalakan Suara Preview" else "Bisukan Suara Preview") else "Klip Stiker Bersuara (MP4 <=9.5d)",
+            if (slot != null) (if (slot.isMuted) "Nyalakan Suara Preview" else "Bisukan Suara Preview") else "Potong & Kirim ke WA (<=9.5d)",
             "Klip Bersuara + Ganti Audio (M4A/AAC)",
             "Ubah jadi GIF (Simpan Galeri)",
             "Edit Frame di Meme Studio",
@@ -542,20 +565,27 @@ class MainActivity : AppCompatActivity() {
         }.show()
     }
 
-    private fun createSoundClip(videoFile: File, audioOverride: File?) {
-        txtStatus.text = "Membuat klip bersuara (<=9.5 detik)..."
+    private fun createSoundClip(videoFile: File, audioOverride: File?, autoShare: Boolean = true) {
+        txtStatus.text = "Memotong & menyiapkan klip bersuara..."
         Thread {
             val out = File(cacheDir, "sound_clip_${System.currentTimeMillis()}.mp4")
             val err = if (audioOverride != null) MediaClipHelper.replaceAudioMp4(videoFile, audioOverride, out)
             else if (MediaClipHelper.trimMp4(videoFile, out)) null else "Gagal potong MP4."
             runOnUiThread {
-                if (err != null) { txtStatus.text = err; Toast.makeText(this, err, Toast.LENGTH_LONG).show(); return@runOnUiThread }
+                if (err != null) {
+                    if (audioOverride == null) {
+                        txtStatus.text = "Codec tidak bisa dipotong, mengirim video asli ke WA..."
+                        Toast.makeText(this, "Gagal potong, kirim video asli ke WA", Toast.LENGTH_SHORT).show()
+                        shareFileToWhatsApp(videoFile, "video/mp4")
+                    } else {
+                        txtStatus.text = err
+                        Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+                    }
+                    return@runOnUiThread
+                }
                 val saved = MediaClipHelper.saveToGallery(this, out, "video/mp4", out.name, true)
-                txtStatus.text = "Klip siap: ${saved ?: out.name}. Buka Buat Stiker di WA untuk Sound Sticker!"
-                AlertDialog.Builder(this).setTitle("Klip Bersuara Siap!")
-                    .setMessage("Tersimpan di Galeri:\n${saved ?: out.name}\n\nDi WhatsApp terbaru, buka chat -> Stiker -> Buat Stiker -> pilih klip ini untuk menjadikannya Sound Sticker, atau langsung kirim sebagai video pendek bersuara.")
-                    .setPositiveButton("Kirim ke WA") { _, _ -> shareFileToWhatsApp(out, "video/mp4") }
-                    .setNegativeButton("OK", null).show()
+                txtStatus.text = "Klip siap & disimpan: ${saved ?: out.name}"
+                if (autoShare) shareFileToWhatsApp(out, "video/mp4")
             }
         }.start()
     }
@@ -575,7 +605,10 @@ class MainActivity : AppCompatActivity() {
         val outDir = File(filesDir, "packs/${packIds[currentPackIndex]}").apply { mkdirs() }
         val ex = packStickerCount(packIds[currentPackIndex])
         if (ex >= 30) { Toast.makeText(this, "Paket penuh (maks 30).", Toast.LENGTH_LONG).show(); return }
-        runRustBatch(listOf(file.absolutePath), outDir, ex)
+        val png = File(cacheDir, "one_${System.currentTimeMillis()}.png")
+        val bmp = decodeFileSampled(file, 1024)
+        val path = if (bmp != null) { saveBitmapPng(bmp, png); bmp.recycle(); png.absolutePath } else file.absolutePath
+        runRustBatch(listOf(path), outDir, ex)
     }
 
     private fun runRustBatch(paths: List<String>, outDir: File, startIndex: Int) {
