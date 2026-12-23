@@ -36,7 +36,8 @@ fn draw_meme_text(canvas: &mut RgbaImage, text: &str, is_top: bool) {
 }
 
 fn process_one(input_path: &str, output_path: &str, top_text: &str, bottom_text: &str) -> Result<(), String> {
-    let img = image::open(input_path).map_err(|e| e.to_string())?;
+    let bytes = fs::read(input_path).map_err(|e| e.to_string())?;
+    let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
     let (w, h) = img.dimensions();
     let scale = 512.0 / (w.max(h) as f32);
     let new_w = ((w as f32) * scale).round() as u32;

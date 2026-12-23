@@ -11,6 +11,7 @@ import androidx.core.view.WindowCompat
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.bumptech.glide.Glide
@@ -29,7 +30,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtStatus: TextView
     private lateinit var chkCrop: CheckBox
 
-    private val pickImages = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+    private val pickImages = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
         savePackMeta()
         val packId = packIds[currentPackIndex]
@@ -77,7 +78,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        
         setContentView(R.layout.activity_main)
 
         val spinner: Spinner = findViewById(R.id.spinnerPack)
@@ -99,7 +100,7 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        findViewById<Button>(R.id.btnSelectBatch).setOnClickListener { pickImages.launch("image/*") }
+        findViewById<Button>(R.id.btnSelectBatch).setOnClickListener { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         findViewById<Button>(R.id.btnAddToWa).setOnClickListener {
             savePackMeta()
             val packId = packIds[currentPackIndex]
