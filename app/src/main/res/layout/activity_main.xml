@@ -97,7 +97,7 @@
             android:id="@+id/chkCropSquare"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Crop Penuh 1:1 (Cocok untuk Gambar Pinterest)"
+            android:text="Full Size 512x512 (Penuhi Kanvas Tanpa Space)"
             android:textColor="#FFFFFF"
             android:checked="true"
             android:layout_marginBottom="12dp" />
