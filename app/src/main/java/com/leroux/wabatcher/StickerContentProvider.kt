@@ -43,7 +43,7 @@ class StickerContentProvider : ContentProvider() {
         )
         val cursor = MatrixCursor(cols)
         val prefs = ctx.getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
-        val ids = if (targetId != null && targetId != "metadata") listOf(targetId) else listOf("paket_1", "paket_2", "paket_3")
+        val ids = if (targetId != null && targetId != "metadata") listOf(targetId) else listOf("paket_1", "paket_2", "paket_3", "paket_4", "paket_5", "paket_6", "paket_7", "paket_8", "paket_9", "paket_10")
 
         for (id in ids) {
             val dir = File(ctx.filesDir, "packs/$id")

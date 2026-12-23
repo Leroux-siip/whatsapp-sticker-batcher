@@ -24,19 +24,16 @@ class SimpleGifEncoder(file: File, private val width: Int, private val height: I
     }
 
     fun addFrame(bitmap: Bitmap) {
-        val scaled = if (bitmap.width != width || bitmap.height != height) Bitmap.createScaledBitmap(bitmap, width, height, true) else bitmap
-        val argb = if (scaled.config == Bitmap.Config.HARDWARE) scaled.copy(Bitmap.Config.ARGB_8888, false) else scaled
-        argb.getPixels(pixels, 0, width, 0, 0, width, height)
+        val sc = if (bitmap.width != width || bitmap.height != height) Bitmap.createScaledBitmap(bitmap, width, height, true) else bitmap
+        val ab = if (sc.config == Bitmap.Config.HARDWARE) sc.copy(Bitmap.Config.ARGB_8888, false) else sc
+        ab.getPixels(pixels, 0, width, 0, 0, width, height)
         for (i in pixels.indices) {
             val c = pixels[i]; val r = (c ushr 16) and 0xFF; val g = (c ushr 8) and 0xFF; val b = c and 0xFF
-            indices[i] = if (maxOf(r, g, b) - minOf(r, g, b) < 12) {
-                (216 + ((((r + g + b) / 3) * 39 + 127) / 255).coerceIn(0, 39)).toByte()
-            } else {
-                (((r * 5 + 127) / 255).coerceIn(0, 5) * 36 + ((g * 5 + 127) / 255).coerceIn(0, 5) * 6 + ((b * 5 + 127) / 255).coerceIn(0, 5)).toByte()
-            }
+            indices[i] = if (maxOf(r, g, b) - minOf(r, g, b) < 12) (216 + ((((r + g + b) / 3) * 39 + 127) / 255).coerceIn(0, 39)).toByte()
+            else (((r * 5 + 127) / 255).coerceIn(0, 5) * 36 + ((g * 5 + 127) / 255).coerceIn(0, 5) * 6 + ((b * 5 + 127) / 255).coerceIn(0, 5)).toByte()
         }
-        if (argb !== scaled) argb.recycle()
-        if (scaled !== bitmap) scaled.recycle()
+        if (ab !== sc) ab.recycle()
+        if (sc !== bitmap) sc.recycle()
         out.write(byteArrayOf(0x21, 0xF9.toByte(), 0x04, 0x04))
         writeShort(delayCs.coerceIn(4, 100)); out.write(0); out.write(0)
         out.write(0x2C); writeShort(0); writeShort(0); writeShort(width); writeShort(height); out.write(0)
@@ -46,29 +43,18 @@ class SimpleGifEncoder(file: File, private val width: Int, private val height: I
     private fun writeLzw() {
         out.write(8)
         if (indices.isEmpty()) { out.write(0); return }
-        var nextCode = 258; var codeSize = 9
-        htKeys.fill(-1)
-        val w = SubBlockWriter(out)
-        w.writeBits(256, codeSize)
+        var nextCode = 258; var codeSize = 9; htKeys.fill(-1)
+        val w = SubBlockWriter(out); w.writeBits(256, codeSize)
         var prefix = indices[0].toInt() and 0xFF
         for (i in 1 until indices.size) {
-            val k = indices[i].toInt() and 0xFF
-            val key = (prefix shl 8) or k
-            var slot = ((k shl 4) xor prefix) % 5003
-            if (slot < 0) slot += 5003
+            val k = indices[i].toInt() and 0xFF; val key = (prefix shl 8) or k
+            var slot = ((k shl 4) xor prefix) % 5003; if (slot < 0) slot += 5003
             var found = -1
-            while (htKeys[slot] != -1) {
-                if (htKeys[slot] == key) { found = htVals[slot]; break }
-                slot++; if (slot == 5003) slot = 0
-            }
+            while (htKeys[slot] != -1) { if (htKeys[slot] == key) { found = htVals[slot]; break }; slot++; if (slot == 5003) slot = 0 }
             if (found != -1) prefix = found else {
                 w.writeBits(prefix, codeSize)
-                if (nextCode < 4096) {
-                    htKeys[slot] = key; htVals[slot] = nextCode++
-                    if (nextCode > (1 shl codeSize) && codeSize < 12) codeSize++
-                } else {
-                    w.writeBits(256, codeSize); htKeys.fill(-1); nextCode = 258; codeSize = 9
-                }
+                if (nextCode < 4096) { htKeys[slot] = key; htVals[slot] = nextCode++; if (nextCode > (1 shl codeSize) && codeSize < 12) codeSize++ }
+                else { w.writeBits(256, codeSize); htKeys.fill(-1); nextCode = 258; codeSize = 9 }
                 prefix = k
             }
         }
@@ -79,15 +65,10 @@ class SimpleGifEncoder(file: File, private val width: Int, private val height: I
     private fun writeShort(v: Int) { out.write(v and 0xFF); out.write((v ushr 8) and 0xFF) }
 
     private class SubBlockWriter(private val out: BufferedOutputStream) {
-        private val block = ByteArray(255)
-        private var len = 0; private var bits = 0; private var count = 0
+        private val block = ByteArray(255); private var len = 0; private var bits = 0; private var count = 0
         fun writeBits(code: Int, size: Int) {
             bits = bits or (code shl count); count += size
-            while (count >= 8) {
-                block[len++] = (bits and 0xFF).toByte()
-                if (len == 255) { out.write(255); out.write(block, 0, 255); len = 0 }
-                bits = bits ushr 8; count -= 8
-            }
+            while (count >= 8) { block[len++] = (bits and 0xFF).toByte(); if (len == 255) { out.write(255); out.write(block, 0, 255); len = 0 }; bits = bits ushr 8; count -= 8 }
         }
         fun finish() {
             if (count > 0) { block[len++] = (bits and 0xFF).toByte(); bits = 0; count = 0 }
