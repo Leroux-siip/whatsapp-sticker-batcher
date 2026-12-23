@@ -1,0 +1,176 @@
+package com.leroux.wabatcher
+
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import com.bumptech.glide.Glide
+import java.io.File
+import java.io.FileOutputStream
+
+class MainActivity : AppCompatActivity() {
+    private val packIds = arrayOf("paket_1", "paket_2", "paket_3")
+    private var currentPackIndex = 0
+    private var activeSlot = 0
+
+    private lateinit var editPackName: EditText
+    private lateinit var editPackDesc: EditText
+    private lateinit var editTopText: EditText
+    private lateinit var editBottomText: EditText
+    private lateinit var txtStatus: TextView
+    private lateinit var chkCrop: CheckBox
+
+    private val pickImages = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        savePackMeta()
+        val packId = packIds[currentPackIndex]
+        val tempDir = File(cacheDir, "temp_in").apply { mkdirs() }
+        val outDir = File(filesDir, "packs/$packId").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val paths = uris.take(30).mapIndexed { idx, uri ->
+            val tmpFile = File(tempDir, "in_$idx.img")
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(tmpFile).use { output -> input.copyTo(output) }
+            }
+            tmpFile.absolutePath
+        }
+        runRustBatch(paths, outDir, 0)
+    }
+
+    private val pickSlot = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val customDir = File(filesDir, "custom_floating").apply { mkdirs() }
+        val dest = File(customDir, "slot_${activeSlot}.media")
+        contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(dest).use { output -> input.copyTo(output) }
+        }
+        setupFloating()
+        Toast.makeText(this, "Slot #${activeSlot + 1} diperbarui!", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun runRustBatch(paths: List<String>, outDir: File, startIndex: Int) {
+        val doCrop = chkCrop.isChecked
+        txtStatus.text = "Memproses ${paths.size} stiker dengan Rust..."
+        Thread {
+            val count = RustBridge.processBatch(
+                paths.toTypedArray(), outDir.absolutePath,
+                editTopText.text.toString(), editBottomText.text.toString(),
+                doCrop, startIndex
+            )
+            val total = outDir.listFiles()?.count { it.extension == "webp" } ?: count
+            runOnUiThread {
+                txtStatus.text = "Selesai! Total $total stiker di ${editPackName.text} (min. 3 untuk WA)."
+            }
+        }.start()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        val spinner: Spinner = findViewById(R.id.spinnerPack)
+        editPackName = findViewById(R.id.editPackName)
+        editPackDesc = findViewById(R.id.editPackDesc)
+        editTopText = findViewById(R.id.editTopText)
+        editBottomText = findViewById(R.id.editBottomText)
+        txtStatus = findViewById(R.id.txtStatus)
+        chkCrop = findViewById(R.id.chkCropSquare)
+
+        setupFloating()
+
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Paket 1", "Paket 2", "Paket 3"))
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                currentPackIndex = pos
+                loadPackMeta()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        findViewById<Button>(R.id.btnSelectBatch).setOnClickListener { pickImages.launch("image/*") }
+        findViewById<Button>(R.id.btnAddToWa).setOnClickListener {
+            savePackMeta()
+            val packId = packIds[currentPackIndex]
+            val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
+                putExtra("sticker_pack_id", packId)
+                putExtra("sticker_pack_authority", "com.leroux.wabatcher.stickerprovider")
+                putExtra("sticker_pack_name", editPackName.text.toString())
+            }
+            try { startActivityForResult(intent, 200) }
+            catch (e: Exception) { Toast.makeText(this, "Minimal 3 stiker atau WA belum terinstal!", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private fun setupFloating() {
+        val views = listOf<ImageView>(findViewById(R.id.floatMeme1), findViewById(R.id.floatMeme2), findViewById(R.id.floatMeme3))
+        val assetsList = assets.list("floating_memes")?.toList() ?: emptyList()
+        val customDir = File(filesDir, "custom_floating")
+
+        views.forEachIndexed { idx, iv ->
+            if (iv.tag == null) {
+                iv.tag = "anim"
+                val my = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, -10f, 10f)
+                val rot = PropertyValuesHolder.ofFloat(View.ROTATION, if (idx % 2 == 0) -8f else 8f, if (idx % 2 == 0) 8f else -8f)
+                ObjectAnimator.ofPropertyValuesHolder(iv, my, rot).apply {
+                    duration = (1800 + idx * 450).toLong()
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    interpolator = AccelerateDecelerateInterpolator()
+                    start()
+                }
+            }
+            iv.setOnLongClickListener { activeSlot = idx; pickSlot.launch("image/*"); true }
+
+            val cf = File(customDir, "slot_${idx}.media")
+            if (cf.exists()) {
+                Glide.with(this).load(cf).into(iv)
+                iv.setOnClickListener {
+                    savePackMeta()
+                    val outDir = File(filesDir, "packs/${packIds[currentPackIndex]}").apply { mkdirs() }
+                    val ex = outDir.listFiles()?.count { it.extension == "webp" } ?: 0
+                    if (ex < 30) runRustBatch(listOf(cf.absolutePath), outDir, ex)
+                }
+            } else if (idx < assetsList.size) {
+                val fn = assetsList[idx]
+                Glide.with(this).load(Uri.parse("file:///android_asset/floating_memes/$fn")).into(iv)
+                iv.setOnClickListener {
+                    savePackMeta()
+                    val tf = File(cacheDir, "sample_$fn")
+                    assets.open("floating_memes/$fn").use { i -> FileOutputStream(tf).use { o -> i.copyTo(o) } }
+                    val outDir = File(filesDir, "packs/${packIds[currentPackIndex]}").apply { mkdirs() }
+                    val ex = outDir.listFiles()?.count { it.extension == "webp" } ?: 0
+                    if (ex < 30) runRustBatch(listOf(tf.absolutePath), outDir, ex)
+                }
+            } else {
+                iv.setImageResource(android.R.drawable.ic_menu_gallery)
+                iv.setOnClickListener { activeSlot = idx; pickSlot.launch("image/*") }
+            }
+        }
+    }
+
+    private fun savePackMeta() {
+        val prefs = getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
+        val id = packIds[currentPackIndex]
+        prefs.edit()
+            .putString("${id}_name", editPackName.text.toString().ifBlank { "Paket ${currentPackIndex + 1}" })
+            .putString("${id}_desc", editPackDesc.text.toString().ifBlank { "Leroux Batcher" })
+            .apply()
+    }
+
+    private fun loadPackMeta() {
+        val prefs = getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
+        val id = packIds[currentPackIndex]
+        editPackName.setText(prefs.getString("${id}_name", "Paket ${currentPackIndex + 1}"))
+        editPackDesc.setText(prefs.getString("${id}_desc", "Leroux Batcher"))
+    }
+}
