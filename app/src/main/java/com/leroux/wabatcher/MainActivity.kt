@@ -220,7 +220,7 @@ class MainActivity : AppCompatActivity() {
         memeCanvas.onBrushStateChanged = { on -> UiStyle.styleBtn(btnToolBrush, if (on) UiStyle.DANGER else UiStyle.MUTED, radiusDp = 10) }
 
         findViewById<Button>(R.id.btnMemeUndo).setOnClickListener { memeCanvas.undo() }
-        findViewById<Button>(R.id.btnMemeFront).setOnClickListener { memeCanvas.bringToFront() }
+        findViewById<Button>(R.id.btnMemeFront).setOnClickListener { memeCanvas.bringSelectedToFront() }
         findViewById<Button>(R.id.btnMemeDelete).setOnClickListener { memeCanvas.deleteSelected() }
         findViewById<Button>(R.id.btnMemeReset).setOnClickListener { memeCanvas.clearAll() }
 

@@ -251,7 +251,7 @@ class MemeCanvasView @JvmOverloads constructor(
         invalidate()
     }
     fun undo() { if (layers.isNotEmpty()) { val r = layers.removeAt(layers.lastIndex); if (r === selected) selected = null; invalidate() } }
-    fun bringToFront() { selected?.let { layers.remove(it); layers.add(it); invalidate() } }
+    fun bringSelectedToFront() { selected?.let { layers.remove(it); layers.add(it); invalidate() } }
     fun deleteSelected() { selected?.let { layers.remove(it); selected = null; invalidate() } }
     fun clearAll() { layers.clear(); selected = null; bgBitmap = null; invalidate() }
     private fun turnOffBrush() { if (brushMode) { brushMode = false; onBrushStateChanged?.invoke(false) } }
