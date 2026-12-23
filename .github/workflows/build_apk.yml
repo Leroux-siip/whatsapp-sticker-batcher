@@ -29,6 +29,14 @@ jobs:
           cd rust_core
           cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
 
+      - name: Download 3 Sample Floating Meme GIFs
+        run: |
+          mkdir -p app/src/main/assets/floating_memes
+          curl -sL "https://giphy.com" -o app/src/main/assets/floating_memes/meme_1.gif || true
+          curl -sL "https://giphy.com" -o app/src/main/assets/floating_memes/meme_2.gif || true
+          curl -sL "https://giphy.com" -o app/src/main/assets/floating_memes/meme_3.gif || true
+          find app/src/main/assets/floating_memes -size 0 -delete
+
       - name: Setup Gradle & Build Debug APK
         uses: gradle/actions/setup-gradle@v4
         with:
