@@ -369,8 +369,11 @@ class MainActivity : AppCompatActivity() {
                 return
             } catch (_: Exception) {}
         }
-        val req = if (kind == MediaKind.GIF) Glide.with(this).asGif().load(file) else Glide.with(this).load(file)
-        req.diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true).into(iv)
+        if (kind == MediaKind.GIF) {
+            Glide.with(this).asGif().load(file).diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true).into(iv)
+        } else {
+            Glide.with(this).load(file).diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true).into(iv)
+        }
     }
 
     private fun startLoopingVideo(slot: SlotHolder, file: File) {
@@ -481,15 +484,16 @@ class MainActivity : AppCompatActivity() {
                 val f0 = ret.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: throw IllegalStateException("Frame kosong")
                 val r = minOf(320f / f0.width, 320f / f0.height, 1f)
                 val ow = ((f0.width * r).toInt() / 2 * 2).coerceAtLeast(2); val oh = ((f0.height * r).toInt() / 2 * 2).coerceAtLeast(2); f0.recycle()
-                out = File(memeDir(), "gif_${System.currentTimeMillis()}.gif")
-                val enc = SimpleGifEncoder(out, ow, oh, (step / 10L).toInt().coerceIn(8, 20))
+                val outFile = File(memeDir(), "gif_${System.currentTimeMillis()}.gif")
+                out = outFile
+                val enc = SimpleGifEncoder(outFile, ow, oh, (step / 10L).toInt().coerceIn(8, 20))
                 for (i in 0 until count) {
                     val t = i * step * 1000L
                     val b = ret.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST) ?: ret.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
                     enc.addFrame(b); b.recycle()
                     runOnUiThread { txtStatus.text = "Merakit GIF... ${((i + 1) * 100) / count}%" }
                 }
-                enc.finish(); val done = out
+                enc.finish(); val done = outFile
                 runOnUiThread { txtStatus.text = "GIF selesai: ${done.name} (${done.length() / 1024} KB)"; setupFloatingFromFolder(true) }
             } catch (e: Exception) {
                 runCatching { out?.delete() }; runOnUiThread { txtStatus.text = "Gagal GIF: ${e.message}" }

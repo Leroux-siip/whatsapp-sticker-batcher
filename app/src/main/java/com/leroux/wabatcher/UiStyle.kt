@@ -40,6 +40,7 @@ object UiStyle {
     }
 
     fun styleBtn(v: TextView, fill: String, textHex: String = "#FFFFFF", radiusDp: Int = 12, stroke: String? = null) {
+        v.backgroundTintList = null
         v.background = box(v.context, fill, radiusDp, stroke, 1)
         v.setTextColor(Color.parseColor(textHex))
     }
