@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#0B1120"
+    android:clipChildren="false"
     android:padding="12dp">
 
     <LinearLayout
@@ -11,19 +13,8 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingBottom="8dp">
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="WA Sticker Batcher"
-            android:textColor="#F8FAFC"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="100% Offline  -  10 Paket  -  Meme Studio"
-            android:textColor="#94A3B8"
-            android:textSize="12sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WhatsApp Sticker Batcher" android:textColor="#F8FAFC" android:textSize="20sp" android:textStyle="bold" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Offline  -  10 Paket  -  Sound Clip  -  Android 5-16" android:textColor="#94A3B8" android:textSize="11sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -33,180 +24,93 @@
         android:orientation="horizontal"
         android:padding="4dp"
         android:layout_marginBottom="10dp">
-        <Button
-            android:id="@+id/btnTabSticker"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:text="Stiker &amp; GIF"
-            android:textAllCaps="false"
-            android:textStyle="bold"
-            android:textSize="13sp" />
-        <Button
-            android:id="@+id/btnTabMeme"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:text="Meme Studio"
-            android:textAllCaps="false"
-            android:textStyle="bold"
-            android:textSize="13sp" />
+        <Button android:id="@+id/btnTabSticker" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Stiker &amp; GIF" android:textAllCaps="false" android:textStyle="bold" android:textSize="13sp" />
+        <Button android:id="@+id/btnTabMeme" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Meme Studio" android:textAllCaps="false" android:textStyle="bold" android:textSize="13sp" />
     </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipChildren="false"
         android:fillViewport="true">
 
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:clipChildren="false">
 
-            <LinearLayout
-                android:id="@+id/tabSticker"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+            <LinearLayout android:id="@+id/tabSticker" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:clipChildren="false">
 
                 <LinearLayout
                     android:id="@+id/cardShowcase"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:padding="12dp"
-                    android:layout_marginBottom="10dp">
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="8dp">
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Floating /imagememe"
-                            android:textColor="#F8FAFC"
-                            android:textStyle="bold"
-                            android:textSize="13sp" />
-                        <Button
-                            android:id="@+id/btnRefreshFloating"
-                            android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:minWidth="0dp"
-                            android:paddingLeft="10dp"
-                            android:paddingRight="10dp"
-                            android:text="Refresh"
-                            android:textAllCaps="false"
-                            android:textSize="11sp" />
+                    android:layout_marginBottom="12dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="10dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Floating Showcase (Default App)" android:textColor="#F8FAFC" android:textStyle="bold" android:textSize="13sp" />
+                        <Button android:id="@+id/btnRefreshFloating" android:layout_width="wrap_content" android:layout_height="30dp" android:minWidth="0dp" android:paddingLeft="10dp" android:paddingRight="10dp" android:text="Reset" android:textAllCaps="false" android:textSize="11sp" />
                     </LinearLayout>
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="108dp"
-                        android:orientation="horizontal">
-                        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="4dp">
+                        android:layout_height="120dp"
+                        android:orientation="horizontal"
+                        android:gravity="center"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:padding="6dp">
+                        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="5dp">
                             <ImageView android:id="@+id/floatMeme1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" />
-                            <TextView android:id="@+id/badgeMeme1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:layout_margin="4dp" android:paddingLeft="5dp" android:paddingRight="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#FFFFFF" android:textSize="9sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/badgeMeme1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:layout_margin="5dp" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#FFFFFF" android:textSize="9sp" android:textStyle="bold" />
                         </FrameLayout>
-                        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="4dp">
+                        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="5dp">
                             <ImageView android:id="@+id/floatMeme2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" />
-                            <TextView android:id="@+id/badgeMeme2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:layout_margin="4dp" android:paddingLeft="5dp" android:paddingRight="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#FFFFFF" android:textSize="9sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/badgeMeme2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:layout_margin="5dp" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#FFFFFF" android:textSize="9sp" android:textStyle="bold" />
                         </FrameLayout>
-                        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="4dp">
+                        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="5dp">
                             <ImageView android:id="@+id/floatMeme3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" />
-                            <TextView android:id="@+id/badgeMeme3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:layout_margin="4dp" android:paddingLeft="5dp" android:paddingRight="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#FFFFFF" android:textSize="9sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/badgeMeme3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:layout_margin="5dp" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingTop="1dp" android:paddingBottom="1dp" android:textColor="#FFFFFF" android:textSize="9sp" android:textStyle="bold" />
                         </FrameLayout>
                     </LinearLayout>
                 </LinearLayout>
 
-                <LinearLayout
-                    android:id="@+id/cardPack"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="14dp"
-                    android:layout_marginBottom="10dp">
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="6dp">
+                <LinearLayout android:id="@+id/cardPack" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp" android:layout_marginBottom="10dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="6dp">
                         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Slot Paket Stiker (Max 10)" android:textColor="#F8FAFC" android:textStyle="bold" android:textSize="13sp" />
                         <TextView android:id="@+id/txtPackCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0/30" android:textColor="#25D366" android:textStyle="bold" android:textSize="12sp" />
                     </LinearLayout>
                     <Spinner android:id="@+id/spinnerPack" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="10dp" />
-
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Nama Paket (Wajib)" android:textColor="#CBD5E1" android:textSize="12sp" android:textStyle="bold" android:layout_marginBottom="4dp" />
-                    <EditText android:id="@+id/editPackName" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Contoh: Meme Kantor" android:singleLine="true" android:textSize="14sp" android:layout_marginBottom="12dp" />
-
+                    <EditText android:id="@+id/editPackName" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Contoh: Meme Harian" android:singleLine="true" android:textSize="14sp" android:layout_marginBottom="10dp" />
                     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Deskripsi / Pembuat (Wajib)" android:textColor="#CBD5E1" android:textSize="12sp" android:textStyle="bold" android:layout_marginBottom="4dp" />
-                    <EditText android:id="@+id/editPackDesc" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Contoh: Koleksi receh harian" android:maxLines="2" android:textSize="14sp" android:layout_marginBottom="8dp" />
-
+                    <EditText android:id="@+id/editPackDesc" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Contoh: Leroux Koleksi" android:maxLines="2" android:textSize="14sp" android:layout_marginBottom="6dp" />
                     <CheckBox android:id="@+id/chkCropSquare" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Full Size 512x512 (Stretch penuh)" android:textColor="#CBD5E1" android:textSize="12sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/txtStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="10dp"
-                    android:layout_marginBottom="10dp"
-                    android:text="Siap memproses stiker dan GIF."
-                    android:textColor="#E2E8F0"
-                    android:textSize="12sp" />
+                <TextView android:id="@+id/txtStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:layout_marginBottom="10dp" android:text="Tap slot untuk aksi, tahan lama untuk ganti slot." android:textColor="#E2E8F0" android:textSize="12sp" />
 
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
-                    <Button android:id="@+id/btnSelectBatch" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Foto / Video Galeri" android:textAllCaps="false" android:textStyle="bold" android:textSize="13sp" />
-                    <Button android:id="@+id/btnVideoToGif" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Video jadi GIF" android:textAllCaps="false" android:textStyle="bold" android:textSize="13sp" />
+                    <Button android:id="@+id/btnSelectBatch" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Foto / Video" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
+                    <Button android:id="@+id/btnVideoToGif" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:text="Video ke GIF" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
+                    <Button android:id="@+id/btnSoundClip" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Klip Bersuara" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
                 </LinearLayout>
 
                 <Button android:id="@+id/btnAddToWa" android:layout_width="match_parent" android:layout_height="48dp" android:text="Tambah Paket ke WhatsApp" android:textAllCaps="false" android:textStyle="bold" android:textSize="14sp" android:layout_marginBottom="8dp" />
                 <Button android:id="@+id/btnClearPack" android:layout_width="match_parent" android:layout_height="38dp" android:text="Kosongkan Paket Ini" android:textAllCaps="false" android:textSize="12sp" android:layout_marginBottom="12dp" />
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/tabMeme"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:id="@+id/cardMemeCanvas"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="10dp"
-                    android:layout_marginBottom="8dp">
-
+            <LinearLayout android:id="@+id/tabMeme" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <LinearLayout android:id="@+id/cardMemeCanvas" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="10dp" android:layout_marginBottom="8dp">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
                         <Button android:id="@+id/btnMemeUndo" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:text="Undo" android:textAllCaps="false" android:textSize="11sp" />
                         <Button android:id="@+id/btnMemeFront" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:text="Depan" android:textAllCaps="false" android:textSize="11sp" />
                         <Button android:id="@+id/btnMemeDelete" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:text="Hapus" android:textAllCaps="false" android:textSize="11sp" />
                         <Button android:id="@+id/btnMemeReset" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:text="Reset" android:textAllCaps="false" android:textSize="11sp" />
                     </LinearLayout>
-
-                    <com.leroux.wabatcher.MemeCanvasView
-                        android:id="@+id/memeCanvas"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal" />
-
-                    <TextView
-                        android:id="@+id/txtMemeHint"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:paddingTop="6dp"
-                        android:gravity="center"
-                        android:text="1 jari geser - 2 jari cubit &amp; putar - tap 2x teks buat edit"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
+                    <com.leroux.wabatcher.MemeCanvasView android:id="@+id/memeCanvas" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp" android:gravity="center" android:text="1 jari geser - 2 jari cubit &amp; putar - tap 2x teks buat edit" android:textColor="#94A3B8" android:textSize="11sp" />
                 </LinearLayout>
-
                 <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:layout_marginBottom="10dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
                         <Button android:id="@+id/btnToolBase" android:layout_width="wrap_content" android:layout_height="38dp" android:layout_marginEnd="6dp" android:text="Base Foto" android:textAllCaps="false" android:textSize="12sp" />
@@ -220,14 +124,12 @@
                         <Button android:id="@+id/btnToolSize" android:layout_width="wrap_content" android:layout_height="38dp" android:text="Tebal" android:textAllCaps="false" android:textSize="12sp" />
                     </LinearLayout>
                 </HorizontalScrollView>
-
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="12dp">
                     <Button android:id="@+id/btnMemeSave" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:text="Simpan PNG" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
                     <Button android:id="@+id/btnMemeToSticker" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:text="Jadi Stiker" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
                     <Button android:id="@+id/btnMemeShare" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="4dp" android:text="Share WA" android:textAllCaps="false" android:textStyle="bold" android:textSize="12sp" />
                 </LinearLayout>
             </LinearLayout>
-
         </FrameLayout>
     </ScrollView>
 </LinearLayout>

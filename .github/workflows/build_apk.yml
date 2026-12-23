@@ -20,17 +20,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Rust & Android Target
+      - name: Setup Rust & Android Targets (Android 5-16)
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android, armv7-linux-androideabi
 
       - name: Install cargo-ndk & Build Rust Library
         run: |
           cargo install cargo-ndk
-          mkdir -p app/src/main/jniLibs/arm64-v8a
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/armeabi-v7a
           cd rust_core
-          cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
+          cargo ndk -t arm64-v8a -t armeabi-v7a -o ../app/src/main/jniLibs build --release
 
       - name: Setup Gradle & Build Debug APK
         uses: gradle/actions/setup-gradle@v4
@@ -45,6 +45,6 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.${{ github.run_number }}
-          name: WhatsApp Sticker Batcher v2.1.${{ github.run_number }}
+          tag_name: v2.2.${{ github.run_number }}
+          name: WhatsApp Sticker Batcher v2.2.${{ github.run_number }}
           files: WhatsApp-Sticker-Batcher.apk

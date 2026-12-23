@@ -1,11 +1,13 @@
 package com.leroux.wabatcher
 
+import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.*
 import android.graphics.drawable.AnimatedImageDrawable
 import android.media.MediaMetadataRetriever
@@ -13,15 +15,16 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
-import android.provider.Settings
 import android.view.*
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import java.io.File
@@ -31,9 +34,13 @@ import java.io.FileOutputStream
 class MainActivity : AppCompatActivity() {
 
     private val packIds = Array(10) { "paket_${it + 1}" }
+    private val defaultAssets = arrayOf("floating_memes/1_kiri.mp4", "floating_memes/2_tengah.jpg", "floating_memes/3_kanan.jpg")
+    private val slotAccents = arrayOf("#6366F1", "#25D366", "#F59E0B")
     private var currentPackIndex = 0
     private var isFirstSpinner = true
     private var updatingSpinner = false
+    private var pendingSlotIndex = -1
+    private var pendingVideoForAudio: File? = null
 
     private lateinit var btnTabSticker: Button
     private lateinit var btnTabMeme: Button
@@ -59,34 +66,33 @@ class MainActivity : AppCompatActivity() {
     private val slots = mutableListOf<SlotHolder>()
 
     private val pickMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
-        if (uris.isEmpty()) return@registerForActivityResult
-        val imgs = mutableListOf<Uri>(); val vids = mutableListOf<Uri>()
-        uris.take(30).forEach { u ->
-            if ((contentResolver.getType(u)?.lowercase() ?: "").startsWith("video/")) vids.add(u) else imgs.add(u)
-        }
-        if (imgs.isNotEmpty()) {
-            if (!requirePackMeta()) return@registerForActivityResult
-            savePackMeta()
-            val packId = packIds[currentPackIndex]
-            val tmpDir = File(cacheDir, "temp_in").apply { mkdirs() }
-            val outDir = File(filesDir, "packs/$packId").apply { deleteRecursively(); mkdirs() }
-            val paths = imgs.mapIndexedNotNull { idx, u ->
-                val f = File(tmpDir, "in_$idx.img")
-                if (copyUriToFile(u, f)) f.absolutePath else null
-            }
-            if (paths.isNotEmpty()) runRustBatch(paths, outDir, 0)
-        }
-        if (vids.isNotEmpty()) {
-            val f = File(File(cacheDir, "temp_vid").apply { mkdirs() }, "vid_${System.currentTimeMillis()}.mp4")
-            if (copyUriToFile(vids.first(), f)) showVideoActionDialog(f, null)
-            else Toast.makeText(this, "Gagal baca video.", Toast.LENGTH_LONG).show()
-        }
+        handlePickedUris(uris)
     }
 
     private val pickVideoOnly = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val f = File(File(cacheDir, "temp_vid").apply { mkdirs() }, "gifsrc_${System.currentTimeMillis()}.mp4")
-        if (copyUriToFile(uri, f)) convertVideoToGif(f)
+        uri?.let { u ->
+            val f = File(File(cacheDir, "temp_vid").apply { mkdirs() }, "src_${System.currentTimeMillis()}.mp4")
+            if (copyUriToFile(u, f)) showVideoActionDialog(f, null)
+        }
+    }
+
+    private val pickSlotReplace = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val idx = pendingSlotIndex; pendingSlotIndex = -1
+        if (uri == null || idx !in 0..2) return@registerForActivityResult
+        val isVid = (contentResolver.getType(uri)?.lowercase() ?: "").startsWith("video/")
+        val ext = if (isVid) "mp4" else if ((contentResolver.getType(uri) ?: "").contains("gif")) "gif" else "img"
+        val customDir = File(filesDir, "floating_custom").apply { mkdirs() }
+        val target = File(customDir, "slot_${idx + 1}.$ext")
+        customDir.listFiles()?.filter { it.name.startsWith("slot_${idx + 1}.") }?.forEach { it.delete() }
+        if (copyUriToFile(uri, target)) setupFloatingShowcase(true)
+    }
+
+    private val pickAudioForClip = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val vFile = pendingVideoForAudio; pendingVideoForAudio = null
+        if (uri == null || vFile == null) return@registerForActivityResult
+        val aFile = File(cacheDir, "aud_${System.currentTimeMillis()}.m4a")
+        if (!copyUriToFile(uri, aFile)) { Toast.makeText(this, "Gagal baca audio.", Toast.LENGTH_LONG).show(); return@registerForActivityResult }
+        createSoundClip(vFile, aFile)
     }
 
     private val pickMemeBase = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -100,12 +106,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            try {
-                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
-                Toast.makeText(this, "Izinkan akses semua file untuk /imagememe!", Toast.LENGTH_LONG).show()
-            } catch (_: Exception) {}
-        }
+        applyInsetsAndLegacyPerm()
         bindAndStyleViews()
         migrateOldDefaultsOnce()
         initFloatingSlots()
@@ -114,6 +115,88 @@ class MainActivity : AppCompatActivity() {
         setupMemeStudio()
         refreshPackLabels()
         loadPackMeta()
+        handleIncomingIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun applyInsetsAndLegacyPerm() {
+        val root = findViewById<View>(R.id.rootContainer)
+        val p = UiStyle.dp(this, 12)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val sys = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(p + sys.left, p + sys.top, p + sys.right, p + sys.bottom)
+            insets
+        }
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.M..Build.VERSION_CODES.P) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE), 101)
+            }
+        }
+    }
+
+    private fun handleIncomingIntent(i: Intent?) {
+        if (i == null) return
+        val action = i.action ?: return
+        if (action == Intent.ACTION_SEND) {
+            val type = i.type?.lowercase() ?: ""
+            if (type == "text/plain") {
+                val txt = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                txtStatus.text = "Link diterima dari sosmed: ${txt.take(65)}"
+                AlertDialog.Builder(this).setTitle("Link Sosmed Diterima")
+                    .setMessage("Aplikasi offline tidak bisa download langsung dari link IG/TikTok/FB:\n\n$txt\n\nUnduh foto/videonya dulu lalu share filenya ke aplikasi ini.")
+                    .setPositiveButton("Pilih File Galeri") { _, _ ->
+                        pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                    }.setNegativeButton("Tutup", null).show()
+            } else {
+                val uri = getStreamUri(i) ?: return
+                switchTab(false)
+                handlePickedUris(listOf(uri))
+            }
+        } else if (action == Intent.ACTION_SEND_MULTIPLE) {
+            val list = getStreamUriList(i)
+            if (list.isNotEmpty()) { switchTab(false); handlePickedUris(list) }
+        }
+        i.action = Intent.ACTION_MAIN
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getStreamUri(i: Intent): Uri? = if (Build.VERSION.SDK_INT >= 33) {
+        i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+    } else i.getParcelableExtra(Intent.EXTRA_STREAM)
+
+    @Suppress("DEPRECATION")
+    private fun getStreamUriList(i: Intent): List<Uri> = if (Build.VERSION.SDK_INT >= 33) {
+        i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) ?: emptyList()
+    } else i.getParcelableArrayListExtra(Intent.EXTRA_STREAM) ?: emptyList()
+
+    private fun handlePickedUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val imgs = mutableListOf<Uri>(); val vids = mutableListOf<Uri>()
+        uris.take(30).forEach { u ->
+            if ((contentResolver.getType(u)?.lowercase() ?: "").startsWith("video/")) vids.add(u) else imgs.add(u)
+        }
+        if (imgs.isNotEmpty()) {
+            if (!requirePackMeta()) return
+            savePackMeta()
+            val packId = packIds[currentPackIndex]
+            val tmpDir = File(cacheDir, "temp_in").apply { mkdirs() }
+            val outDir = File(filesDir, "packs/$packId").apply { deleteRecursively(); mkdirs() }
+            val paths = imgs.mapIndexedNotNull { idx, u ->
+                val f = File(tmpDir, "in_$idx.img")
+                if (copyUriToFile(u, f)) f.absolutePath else null
+            }
+            if (paths.isNotEmpty()) runRustBatch(paths, outDir, 0)
+        }
+        if (vids.isNotEmpty()) {
+            val f = File(File(cacheDir, "temp_vid").apply { mkdirs() }, "shared_${System.currentTimeMillis()}.mp4")
+            if (copyUriToFile(vids.first(), f)) showVideoActionDialog(f, null)
+            else Toast.makeText(this, "Gagal membaca video.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun bindAndStyleViews() {
@@ -142,6 +225,7 @@ class MainActivity : AppCompatActivity() {
         UiStyle.styleBtn(findViewById(R.id.btnRefreshFloating), UiStyle.MUTED)
         UiStyle.styleBtn(findViewById(R.id.btnSelectBatch), UiStyle.INDIGO)
         UiStyle.styleBtn(findViewById(R.id.btnVideoToGif), UiStyle.MUTED)
+        UiStyle.styleBtn(findViewById(R.id.btnSoundClip), UiStyle.AMBER, "#1E1400")
         UiStyle.styleBtn(findViewById(R.id.btnAddToWa), UiStyle.WA_GREEN, "#062A13")
         UiStyle.styleBtn(findViewById(R.id.btnClearPack), UiStyle.INPUT, "#FCA5A5", 10, UiStyle.DANGER)
 
@@ -165,12 +249,8 @@ class MainActivity : AppCompatActivity() {
         tabMeme.visibility = if (memeMode) View.VISIBLE else View.GONE
         UiStyle.styleBtn(btnTabSticker, if (!memeMode) UiStyle.INDIGO else UiStyle.CARD, radiusDp = 10)
         UiStyle.styleBtn(btnTabMeme, if (memeMode) UiStyle.INDIGO else UiStyle.CARD, radiusDp = 10)
-        if (memeMode) {
-            slots.forEach { releasePlayer(it); it.loadedKey = "" }
-        } else {
-            refreshPackLabels()
-            setupFloatingFromFolder(false)
-        }
+        if (memeMode) { slots.forEach { releasePlayer(it); it.loadedKey = "" } }
+        else { refreshPackLabels(); setupFloatingShowcase(false) }
     }
 
     private fun setupPackControls() {
@@ -183,11 +263,18 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
-        findViewById<Button>(R.id.btnRefreshFloating).setOnClickListener { setupFloatingFromFolder(true) }
+        findViewById<Button>(R.id.btnRefreshFloating).setOnClickListener {
+            File(filesDir, "floating_custom").deleteRecursively()
+            setupFloatingShowcase(true)
+            Toast.makeText(this, "Kembali ke 3 aset default!", Toast.LENGTH_SHORT).show()
+        }
         findViewById<Button>(R.id.btnSelectBatch).setOnClickListener {
             pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         }
         findViewById<Button>(R.id.btnVideoToGif).setOnClickListener {
+            pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        }
+        findViewById<Button>(R.id.btnSoundClip).setOnClickListener {
             pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
         }
         findViewById<Button>(R.id.btnAddToWa).setOnClickListener {
@@ -223,7 +310,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnMemeFront).setOnClickListener { memeCanvas.bringSelectedToFront() }
         findViewById<Button>(R.id.btnMemeDelete).setOnClickListener { memeCanvas.deleteSelected() }
         findViewById<Button>(R.id.btnMemeReset).setOnClickListener { memeCanvas.clearAll() }
-
         findViewById<Button>(R.id.btnToolBase).setOnClickListener { pickMemeBase.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         findViewById<Button>(R.id.btnToolAddImg).setOnClickListener { pickMemeOverlay.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         findViewById<Button>(R.id.btnToolText).setOnClickListener { promptTextDialog(null) }
@@ -252,10 +338,10 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle("Ukuran / Tebal").setItems(names) { _, w -> memeCanvas.updateActiveSize(st[w], tf[w]) }.show()
         }
         findViewById<Button>(R.id.btnMemeSave).setOnClickListener {
-            if (!hasAllFilesAccess()) { Toast.makeText(this, "Izinkan akses semua file dulu!", Toast.LENGTH_LONG).show(); return@setOnClickListener }
-            val out = File(memeDir(), "meme_${System.currentTimeMillis()}.png")
-            saveBitmapPng(memeCanvas.renderBitmap(1024), out)
-            Toast.makeText(this, "Disimpan: ${out.name}", Toast.LENGTH_LONG).show()
+            val tmp = File(cacheDir, "meme_${System.currentTimeMillis()}.png")
+            saveBitmapPng(memeCanvas.renderBitmap(1024), tmp)
+            val saved = MediaClipHelper.saveToGallery(this, tmp, "image/png", tmp.name, false)
+            Toast.makeText(this, if (saved != null) "Tersimpan: $saved" else "Gagal simpan galeri.", Toast.LENGTH_LONG).show()
         }
         findViewById<Button>(R.id.btnMemeToSticker).setOnClickListener {
             if (!requirePackMeta()) { switchTab(false); return@setOnClickListener }
@@ -275,13 +361,11 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle(if (existing == null) "Tambah Teks Bebas" else "Edit Teks")
             .setView(et).setPositiveButton("OK") { _, _ ->
                 val t = et.text.toString().trim()
-                if (t.isNotEmpty()) {
-                    if (existing != null) { existing.text = t; memeCanvas.invalidate() } else memeCanvas.addTextLayer(t)
-                }
+                if (t.isNotEmpty()) { if (existing != null) { existing.text = t; memeCanvas.invalidate() } else memeCanvas.addTextLayer(t) }
             }.setNegativeButton("Batal", null).show()
     }
 
-    override fun onResume() { super.onResume(); if (tabSticker.visibility == View.VISIBLE) setupFloatingFromFolder(false) }
+    override fun onResume() { super.onResume(); if (tabSticker.visibility == View.VISIBLE) setupFloatingShowcase(false) }
     override fun onPause() { super.onPause(); slots.forEach { releasePlayer(it); it.loadedKey = "" } }
     override fun onDestroy() { slots.forEach { releasePlayer(it) }; super.onDestroy() }
 
@@ -290,27 +374,71 @@ class MainActivity : AppCompatActivity() {
         val badges = listOf(R.id.badgeMeme1, R.id.badgeMeme2, R.id.badgeMeme3)
         ids.forEachIndexed { idx, resId ->
             val iv = findViewById<ImageView>(resId)
-            val bd = findViewById<TextView>(badges[idx]).apply { background = UiStyle.box(this@MainActivity, "#B30B1120", 6) }
+            val bd = findViewById<TextView>(badges[idx]).apply { background = UiStyle.box(this@MainActivity, "#CC0B1120", 6, slotAccents[idx], 1) }
             val parent = iv.parent as? FrameLayout ?: return@forEachIndexed
-            parent.background = UiStyle.box(this, UiStyle.INPUT, 12, UiStyle.CARD_STROKE)
+            parent.background = UiStyle.box(this, UiStyle.INPUT, 14, slotAccents[idx], 2)
+            UiStyle.roundClip(parent, 14)
             val tv = TextureView(this).apply {
                 layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
                 visibility = View.GONE; isClickable = false
             }
             parent.addView(tv, 1)
-            val my = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, -6f, 6f)
-            val rot = PropertyValuesHolder.ofFloat(View.ROTATION, if (idx % 2 == 0) -4f else 4f, if (idx % 2 == 0) 4f else -4f)
-            ObjectAnimator.ofPropertyValuesHolder(parent, my, rot).apply {
-                duration = (2000 + idx * 450).toLong(); repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE; interpolator = AccelerateDecelerateInterpolator(); start()
+            val sx = PropertyValuesHolder.ofFloat(View.SCALE_X, 0.76f, 1.08f)
+            val sy = PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.76f, 1.08f)
+            val my = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 10f, -10f)
+            val rot = PropertyValuesHolder.ofFloat(View.ROTATION, if (idx % 2 == 0) -6f else 6f, if (idx % 2 == 0) 6f else -6f)
+            val alp = PropertyValuesHolder.ofFloat(View.ALPHA, 0.85f, 1.0f)
+            ObjectAnimator.ofPropertyValuesHolder(parent, sx, sy, my, rot, alp).apply {
+                duration = 1650L
+                startDelay = idx * 550L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                interpolator = AccelerateDecelerateInterpolator()
+                start()
             }
             slots.add(SlotHolder(parent, iv, tv, bd))
         }
     }
 
-    private fun hasAllFilesAccess() = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
-    private fun memeDir() = File(Environment.getExternalStorageDirectory(), "imagememe").apply { mkdirs() }
     private fun packStickerCount(id: String) = File(filesDir, "packs/$id").listFiles()?.count { it.extension == "webp" } ?: 0
+
+    private fun resolveSlotFile(idx: Int): Pair<File, Boolean>? {
+        val custom = File(filesDir, "floating_custom").listFiles()?.firstOrNull { it.name.startsWith("slot_${idx + 1}.") }
+        if (custom != null && custom.exists()) return custom to false
+        val ap = defaultAssets[idx]
+        val cached = File(cacheDir, "def_${ap.substringAfterLast('/')}")
+        val ready = if (cached.exists() && cached.length() > 0L) cached else MediaClipHelper.copyAssetToCache(this, ap, cached.name)
+        return ready?.let { it to true }
+    }
+
+    private fun setupFloatingShowcase(force: Boolean) {
+        val labels = mutableListOf<String>()
+        slots.forEachIndexed { idx, slot ->
+            val resolved = resolveSlotFile(idx)
+            if (resolved == null) {
+                releasePlayer(slot); slot.loadedKey = "miss"; slot.badge.visibility = View.GONE
+                slot.textureView.visibility = View.GONE; slot.imageView.visibility = View.VISIBLE
+                slot.imageView.setImageResource(android.R.drawable.ic_menu_gallery)
+                slot.wrapper.setOnClickListener { Toast.makeText(this, "Aset default belum terpasang. Tahan lama untuk pilih file!", Toast.LENGTH_LONG).show() }
+                slot.wrapper.setOnLongClickListener { pendingSlotIndex = idx; pickSlotReplace.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)); true }
+                return@forEachIndexed
+            }
+            val (file, isDefault) = resolved
+            val kind = detectMediaKind(file)
+            val key = "${file.absolutePath}_${file.lastModified()}_$kind"
+            val tag = when (kind) { MediaKind.MP4 -> "MP4"; MediaKind.GIF -> "GIF"; MediaKind.ANIM_WEBP -> "WEBP"; else -> "FOTO" }
+            slot.badge.text = tag; slot.badge.visibility = View.VISIBLE
+            labels.add("${idx + 1}:${tag}${if (isDefault) "*" else ""}")
+            if (force || slot.loadedKey != key) {
+                slot.loadedKey = key; releasePlayer(slot)
+                if (kind == MediaKind.MP4) { slot.imageView.visibility = View.GONE; slot.textureView.visibility = View.VISIBLE; startLoopingVideo(slot, file) }
+                else { slot.textureView.visibility = View.GONE; slot.imageView.visibility = View.VISIBLE; loadAnimImg(file, kind, slot.imageView) }
+            }
+            slot.wrapper.setOnClickListener { if (kind == MediaKind.MP4) showVideoActionDialog(file, slot) else showImageActionDialog(file, kind) }
+            slot.wrapper.setOnLongClickListener { pendingSlotIndex = idx; pickSlotReplace.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)); true }
+        }
+        txtStatus.text = "Showcase: ${labels.joinToString("  -  ")} (tap = aksi, tahan = ganti)"
+    }
 
     private fun detectMediaKind(file: File): MediaKind {
         val buf = ByteArray(minOf(file.length(), 64L).toInt())
@@ -321,44 +449,13 @@ class MainActivity : AppCompatActivity() {
             for (i in 12..buf.size - 4) if (asciiMatch(buf, i, "ANIM")) return MediaKind.ANIM_WEBP
             return MediaKind.IMAGE
         }
-        return when (file.extension.lowercase()) {
-            "gif" -> MediaKind.GIF; "mp4", "mov", "webm", "3gp" -> MediaKind.MP4; else -> MediaKind.IMAGE
-        }
+        return when (file.extension.lowercase()) { "gif" -> MediaKind.GIF; "mp4", "mov", "webm", "3gp" -> MediaKind.MP4; else -> MediaKind.IMAGE }
     }
 
     private fun asciiMatch(b: ByteArray, off: Int, t: String): Boolean {
         if (off < 0 || off + t.length > b.size) return false
         for (i in t.indices) if (b[off + i] != t[i].code.toByte()) return false
         return true
-    }
-
-    private fun setupFloatingFromFolder(force: Boolean) {
-        if (!hasAllFilesAccess()) { txtStatus.text = "Aktifkan izin Akses semua file untuk /imagememe."; return }
-        val allowed = setOf("jpg", "jpeg", "png", "webp", "gif", "mp4", "mov", "webm", "3gp")
-        val files = memeDir().listFiles()?.filter { it.isFile && it.extension.lowercase() in allowed }?.sortedByDescending { it.lastModified() } ?: emptyList()
-        val info = mutableListOf<String>()
-        slots.forEachIndexed { idx, slot ->
-            if (idx < files.size) {
-                val f = files[idx]; val kind = detectMediaKind(f)
-                val key = "${f.absolutePath}_${f.lastModified()}_$kind"
-                slot.badge.text = if (kind == MediaKind.ANIM_WEBP) "WEBP" else kind.name
-                slot.badge.visibility = View.VISIBLE; info.add("${idx + 1}.${f.name}[${slot.badge.text}]")
-                if (force || slot.loadedKey != key) {
-                    slot.loadedKey = key; releasePlayer(slot)
-                    if (kind == MediaKind.MP4) { slot.imageView.visibility = View.GONE; slot.textureView.visibility = View.VISIBLE; startLoopingVideo(slot, f) }
-                    else { slot.textureView.visibility = View.GONE; slot.imageView.visibility = View.VISIBLE; loadAnimImg(f, kind, slot.imageView) }
-                }
-                slot.wrapper.setOnClickListener {
-                    if (kind == MediaKind.MP4) showVideoActionDialog(f, slot) else showImageActionDialog(f, kind)
-                }
-            } else {
-                releasePlayer(slot); slot.loadedKey = "empty"; slot.badge.visibility = View.GONE
-                slot.textureView.visibility = View.GONE; slot.imageView.visibility = View.VISIBLE
-                slot.imageView.setImageResource(android.R.drawable.ic_menu_gallery)
-                slot.wrapper.setOnClickListener { Toast.makeText(this, "Taruh file di /storage/emulated/0/imagememe", Toast.LENGTH_LONG).show() }
-            }
-        }
-        txtStatus.text = if (files.isEmpty()) "Folder /imagememe kosong." else "Floating: ${info.joinToString(", ")}"
     }
 
     private fun loadAnimImg(file: File, kind: MediaKind, iv: ImageView) {
@@ -369,11 +466,8 @@ class MainActivity : AppCompatActivity() {
                 return
             } catch (_: Exception) {}
         }
-        if (kind == MediaKind.GIF) {
-            Glide.with(this).asGif().load(file).diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true).into(iv)
-        } else {
-            Glide.with(this).load(file).diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true).into(iv)
-        }
+        if (kind == MediaKind.GIF) Glide.with(this).asGif().load(file).diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true).into(iv)
+        else Glide.with(this).load(file).diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true).into(iv)
     }
 
     private fun startLoopingVideo(slot: SlotHolder, file: File) {
@@ -426,21 +520,44 @@ class MainActivity : AppCompatActivity() {
 
     private fun showVideoActionDialog(file: File, slot: SlotHolder?) {
         val opts = arrayOf(
-            if (slot != null) (if (slot.isMuted) "Nyalakan Suara" else "Bisukan Suara") else "Taruh di Floating",
-            "Ubah jadi GIF (/imagememe)", "Edit Frame di Meme Studio", "Ambil Frame jadi Stiker", "Kirim Video ke WA"
+            if (slot != null) (if (slot.isMuted) "Nyalakan Suara Preview" else "Bisukan Suara Preview") else "Klip Stiker Bersuara (MP4 <=9.5d)",
+            "Klip Bersuara + Ganti Audio (M4A/AAC)",
+            "Ubah jadi GIF (Simpan Galeri)",
+            "Edit Frame di Meme Studio",
+            "Ambil Frame jadi Stiker",
+            "Kirim Video Bersuara ke WA"
         )
         AlertDialog.Builder(this).setTitle("${file.name} (MP4)").setItems(opts) { _, w ->
             when (w) {
                 0 -> if (slot != null) {
                     val m = !slot.isMuted; if (!m) slots.forEach { it.isMuted = true; try { it.player?.setVolume(0f, 0f) } catch (_: Exception) {} }
                     slot.isMuted = m; val v = if (m) 0f else 1f; try { slot.player?.setVolume(v, v) } catch (_: Exception) {}
-                } else if (hasAllFilesAccess()) { file.copyTo(File(memeDir(), "vid_${System.currentTimeMillis()}.mp4"), true); setupFloatingFromFolder(true) }
-                1 -> convertVideoToGif(file)
-                2 -> extractFrameFile(file)?.let { f -> decodeFileSampled(f, 1024)?.let { memeCanvas.setBaseBitmap(it) }; switchTab(true) }
-                3 -> extractFrameFile(file)?.let { addSingleFileAsSticker(it) }
-                4 -> shareFileToWhatsApp(file, "video/mp4")
+                } else createSoundClip(file, null)
+                1 -> { pendingVideoForAudio = file; pickAudioForClip.launch(arrayOf("audio/mp4", "audio/aac", "video/mp4")) }
+                2 -> convertVideoToGif(file)
+                3 -> extractFrameFile(file)?.let { f -> decodeFileSampled(f, 1024)?.let { memeCanvas.setBaseBitmap(it) }; switchTab(true) }
+                4 -> extractFrameFile(file)?.let { addSingleFileAsSticker(it) }
+                5 -> shareFileToWhatsApp(file, "video/mp4")
             }
         }.show()
+    }
+
+    private fun createSoundClip(videoFile: File, audioOverride: File?) {
+        txtStatus.text = "Membuat klip bersuara (<=9.5 detik)..."
+        Thread {
+            val out = File(cacheDir, "sound_clip_${System.currentTimeMillis()}.mp4")
+            val err = if (audioOverride != null) MediaClipHelper.replaceAudioMp4(videoFile, audioOverride, out)
+            else if (MediaClipHelper.trimMp4(videoFile, out)) null else "Gagal potong MP4."
+            runOnUiThread {
+                if (err != null) { txtStatus.text = err; Toast.makeText(this, err, Toast.LENGTH_LONG).show(); return@runOnUiThread }
+                val saved = MediaClipHelper.saveToGallery(this, out, "video/mp4", out.name, true)
+                txtStatus.text = "Klip siap: ${saved ?: out.name}. Buka Buat Stiker di WA untuk Sound Sticker!"
+                AlertDialog.Builder(this).setTitle("Klip Bersuara Siap!")
+                    .setMessage("Tersimpan di Galeri:\n${saved ?: out.name}\n\nDi WhatsApp terbaru, buka chat -> Stiker -> Buat Stiker -> pilih klip ini untuk menjadikannya Sound Sticker, atau langsung kirim sebagai video pendek bersuara.")
+                    .setPositiveButton("Kirim ke WA") { _, _ -> shareFileToWhatsApp(out, "video/mp4") }
+                    .setNegativeButton("OK", null).show()
+            }
+        }.start()
     }
 
     private fun extractFrameFile(file: File): File? {
@@ -473,10 +590,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun convertVideoToGif(file: File) {
-        if (!hasAllFilesAccess()) { Toast.makeText(this, "Izinkan akses semua file dulu!", Toast.LENGTH_LONG).show(); return }
         txtStatus.text = "Merakit GIF offline..."
         Thread {
-            val ret = MediaMetadataRetriever(); var out: File? = null
+            val ret = MediaMetadataRetriever(); var outFile: File? = null
             try {
                 ret.setDataSource(file.absolutePath)
                 val dur = (ret.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 3000L).coerceIn(200L, 4500L)
@@ -484,19 +600,19 @@ class MainActivity : AppCompatActivity() {
                 val f0 = ret.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: throw IllegalStateException("Frame kosong")
                 val r = minOf(320f / f0.width, 320f / f0.height, 1f)
                 val ow = ((f0.width * r).toInt() / 2 * 2).coerceAtLeast(2); val oh = ((f0.height * r).toInt() / 2 * 2).coerceAtLeast(2); f0.recycle()
-                val outFile = File(memeDir(), "gif_${System.currentTimeMillis()}.gif")
-                out = outFile
-                val enc = SimpleGifEncoder(outFile, ow, oh, (step / 10L).toInt().coerceIn(8, 20))
+                val target = File(cacheDir, "gif_${System.currentTimeMillis()}.gif"); outFile = target
+                val enc = SimpleGifEncoder(target, ow, oh, (step / 10L).toInt().coerceIn(8, 20))
                 for (i in 0 until count) {
                     val t = i * step * 1000L
                     val b = ret.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST) ?: ret.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
                     enc.addFrame(b); b.recycle()
                     runOnUiThread { txtStatus.text = "Merakit GIF... ${((i + 1) * 100) / count}%" }
                 }
-                enc.finish(); val done = outFile
-                runOnUiThread { txtStatus.text = "GIF selesai: ${done.name} (${done.length() / 1024} KB)"; setupFloatingFromFolder(true) }
+                enc.finish()
+                val saved = MediaClipHelper.saveToGallery(this, target, "image/gif", target.name, false)
+                runOnUiThread { txtStatus.text = "GIF selesai (${target.length() / 1024} KB): ${saved ?: target.name}" }
             } catch (e: Exception) {
-                runCatching { out?.delete() }; runOnUiThread { txtStatus.text = "Gagal GIF: ${e.message}" }
+                runCatching { outFile?.delete() }; runOnUiThread { txtStatus.text = "Gagal GIF: ${e.message}" }
             } finally { try { ret.release() } catch (_: Exception) {} }
         }.start()
     }
@@ -533,7 +649,13 @@ class MainActivity : AppCompatActivity() {
                 val m = maxOf(info.size.width, info.size.height)
                 if (m > maxDim) { val s = maxDim.toFloat() / m; dec.setTargetSize((info.size.width * s).toInt().coerceAtLeast(1), (info.size.height * s).toInt().coerceAtLeast(1)) }
             }
-        } else BitmapFactory.decodeFile(file.absolutePath)
+        } else {
+            val bo = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bo)
+            var sample = 1
+            while (maxOf(bo.outWidth, bo.outHeight) / sample > maxDim * 2) sample *= 2
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
     } catch (_: Exception) { null }
 
     private fun requirePackMeta(): Boolean {
@@ -547,8 +669,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshPackLabels() {
         updatingSpinner = true
-        val labels = packIds.mapIndexed { idx, id -> "Paket ${idx + 1} (${packStickerCount(id)}/30)" }
-        spinnerPack.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        spinnerPack.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, packIds.mapIndexed { idx, id -> "Paket ${idx + 1} (${packStickerCount(id)}/30)" })
         spinnerPack.setSelection(currentPackIndex)
         txtPackCount.text = "${packStickerCount(packIds[currentPackIndex])}/30"
         updatingSpinner = false
@@ -565,18 +686,11 @@ class MainActivity : AppCompatActivity() {
         ed.putBoolean("empty_default_migrated_v1", true).apply()
     }
 
-    private fun savePackMetaIfFilled() {
-        if (editPackName.text.toString().trim().isEmpty() || editPackDesc.text.toString().trim().isEmpty()) return
-        savePackMeta()
-    }
-
+    private fun savePackMetaIfFilled() { if (editPackName.text.toString().trim().isNotEmpty() && editPackDesc.text.toString().trim().isNotEmpty()) savePackMeta() }
     private fun savePackMeta() {
         val id = packIds[currentPackIndex]
-        getSharedPreferences("packs_meta", Context.MODE_PRIVATE).edit()
-            .putString("${id}_name", editPackName.text.toString().trim())
-            .putString("${id}_desc", editPackDesc.text.toString().trim()).apply()
+        getSharedPreferences("packs_meta", Context.MODE_PRIVATE).edit().putString("${id}_name", editPackName.text.toString().trim()).putString("${id}_desc", editPackDesc.text.toString().trim()).apply()
     }
-
     private fun loadPackMeta() {
         val p = getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
         val id = packIds[currentPackIndex]
