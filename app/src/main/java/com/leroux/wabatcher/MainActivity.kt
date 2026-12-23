@@ -5,6 +5,8 @@ import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import java.io.File
 import java.io.FileOutputStream
 
@@ -141,6 +144,39 @@ class MainActivity : AppCompatActivity() {
         setupFloatingFromFolder()
     }
 
+    private fun loadAnimatedMedia(file: File, iv: ImageView) {
+        val ext = file.extension.lowercase()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && (ext == "gif" || ext == "webp")) {
+            try {
+                val source = ImageDecoder.createSource(file)
+                val drawable = ImageDecoder.decodeDrawable(source)
+                iv.setImageDrawable(drawable)
+                if (drawable is AnimatedImageDrawable) {
+                    drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    drawable.start()
+                }
+                return
+            } catch (_: Exception) {
+                // fallback ke Glide di bawah
+            }
+        }
+
+        if (ext == "gif") {
+            Glide.with(this)
+                .asGif()
+                .load(file)
+                .diskCacheStrategy(DiskCacheStrategy.NONE)
+                .skipMemoryCache(true)
+                .into(iv)
+        } else {
+            Glide.with(this)
+                .load(file)
+                .diskCacheStrategy(DiskCacheStrategy.NONE)
+                .skipMemoryCache(true)
+                .into(iv)
+        }
+    }
+
     private fun setupFloatingFromFolder() {
         val views = listOf<ImageView>(
             findViewById(R.id.floatMeme1),
@@ -174,7 +210,7 @@ class MainActivity : AppCompatActivity() {
 
             if (idx < mediaFiles.size) {
                 val file = mediaFiles[idx]
-                Glide.with(this).load(file).into(iv)
+                loadAnimatedMedia(file, iv)
                 iv.setOnClickListener {
                     if (file.extension.lowercase() == "mp4") {
                         shareMp4ToWhatsApp(file)
