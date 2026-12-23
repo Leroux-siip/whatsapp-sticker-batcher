@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://android.com"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#121212"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="WhatsApp Sticker Batcher"
+            android:textColor="#25D366"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Pilih Slot Paket Stiker:"
+            android:textColor="#CCCCCC" />
+
+        <Spinner
+            android:id="@+id/spinnerPack"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="12dp" />
+
+        <EditText
+            android:id="@+id/editPackName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Nama Paket (contoh: Stiker Ngakak)"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#888888"
+            android:layout_marginBottom="8dp" />
+
+        <EditText
+            android:id="@+id/editPackDesc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Pembuat / Deskripsi Paket"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#888888"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Template Teks Meme (Font Besar + Outline Hitam):"
+            android:textColor="#CCCCCC" />
+
+        <EditText
+            android:id="@+id/editTopText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Teks Atas (Opsional)"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#888888"
+            android:layout_marginBottom="8dp" />
+
+        <EditText
+            android:id="@+id/editBottomText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Teks Bawah (Opsional)"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#888888"
+            android:layout_marginBottom="16dp" />
+
+        <Button
+            android:id="@+id/btnSelectBatch"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:text="1. Pilih Banyak Gambar & Proses Batch"
+            android:backgroundTint="#25D366"
+            android:textColor="#000000"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp" />
+
+        <Button
+            android:id="@+id/btnAddToWa"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:text="2. Masukkan Paket ke WhatsApp"
+            android:backgroundTint="#128C7E"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txtStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Status: Siap (100% Offline)"
+            android:textColor="#AAAAAA"
+            android:layout_marginTop="16dp" />
+    </LinearLayout>
+</ScrollView>
