@@ -1,0 +1,21 @@
+## Bahasa Indonesia
+### Yang Baru di Rilis Ini
+- **Update Langsung di Aplikasi (In-App Updater):** Cek versi terbaru dari GitHub Releases, unduh APK dengan progress bar, lalu langsung update tanpa buka browser.
+- **Patch Notes Bilingual (ID / EN):** Info pembaruan tersedia dalam Bahasa Indonesia & Inggris (otomatis tampil sekali setelah update & bisa dibuka lewat tombol **Patch**).
+- **Alur Bebas & Lebih Praktis:** Bisa langsung upload foto/video dulu; Nama Paket baru wajib saat kirim ke WhatsApp, dan Deskripsi sekarang opsional.
+- **Append-Safe & Lihat Paket:** Tambah stiker tidak menimpa stiker lama. Ketuk **Lihat** atau angka `X/30` untuk cek & hapus stiker satuan.
+- **Tombol Langsung Tanpa Menu Berulang:** `Foto Stiker`, `Video ke GIF`, dan `Klip Bersuara` (otomatis potong <=9.5 detik & langsung share ke WA; tahan lama untuk ganti audio M4A/AAC).
+- **Dukungan Link Sosmed & Pinterest:** Format gambar dari Pinterest/AVIF dinormalisasi otomatis ke PNG. Link teks dari IG/TikTok/Pinterest/FB menyediakan tombol **Buka Link** & **Salin Link**.
+- **Lapor Bug ke GitHub:** Tombol **Lapor** di header + deteksi crash otomatis untuk mengirim laporan langsung ke GitHub Issues.
+
+---
+
+## English
+### What's New in This Release
+- **In-App Updater:** Check the latest version from GitHub Releases, download the APK with a progress bar, and launch the Android installer directly.
+- **Bilingual Patch Notes (ID / EN):** Release notes are available in Indonesian and English (shown once after updating and anytime via the **Patch** button).
+- **Upload-First Workflow:** Pick photos or videos first; Pack Name is only required when exporting to WhatsApp, and Description is now optional.
+- **Append-Safe Packs & Viewer:** Adding new stickers keeps existing ones. Tap **Lihat** or the `X/30` counter to preview and delete individual stickers.
+- **Direct Action Buttons:** Separate shortcuts for `Foto Stiker`, `Video ke GIF`, and `Klip Bersuara` (auto-trim <=9.5s & share to WA; long-press to replace audio with M4A/AAC).
+- **Better Social & Pinterest Support:** Incoming images (including Pinterest/AVIF) are normalized to PNG. Shared social links provide **Open Link** & **Copy Link** actions.
+- **GitHub Bug Reporting:** Built-in **Lapor** button plus automatic crash capture that opens a pre-filled GitHub Issue.

@@ -39,7 +39,9 @@ jobs:
 
       - name: Assemble APK
         run: |
-          gradle assembleDebug
+          VER_CODE=$((100 + ${{ github.run_number }}))
+          VER_NAME="2.2.${{ github.run_number }}"
+          gradle assembleDebug -PappVersionCode=$VER_CODE -PappVersionName=$VER_NAME
           cp app/build/outputs/apk/debug/app-debug.apk WhatsApp-Sticker-Batcher.apk
 
       - name: Publish GitHub Release
@@ -47,4 +49,5 @@ jobs:
         with:
           tag_name: v2.2.${{ github.run_number }}
           name: WhatsApp Sticker Batcher v2.2.${{ github.run_number }}
+          body_path: PATCH_NOTES.md
           files: WhatsApp-Sticker-Batcher.apk

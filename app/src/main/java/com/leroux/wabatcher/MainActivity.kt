@@ -127,6 +127,9 @@ class MainActivity : AppCompatActivity() {
         handleIncomingIntent(intent)
         Thread { SupportHelper.cleanTempCache(this) }.start()
         checkPendingCrashPrompt()
+        if (SupportHelper.getPendingCrash(this) == null && !UpdateHelper.showWhatsNewIfUpdated(this)) {
+            UpdateHelper.checkForUpdate(this, silent = true)
+        }
     }
 
     private fun checkPendingCrashPrompt() {
@@ -276,6 +279,7 @@ class MainActivity : AppCompatActivity() {
         txtStatus.background = UiStyle.box(this, UiStyle.INPUT, 12, UiStyle.CARD_STROKE)
         spinnerPack.background = UiStyle.box(this, UiStyle.INPUT, 12, UiStyle.CARD_STROKE)
 
+        UiStyle.styleBtn(findViewById(R.id.btnPatchNotes), "#1E293B", "#93C5FD", 10, "#3B82F6")
         UiStyle.styleBtn(findViewById(R.id.btnReportBug), "#3B1D2A", "#FBCFE8", 10, "#EC4899")
         UiStyle.styleBtn(findViewById(R.id.btnViewPack), UiStyle.MUTED, radiusDp = 8)
         UiStyle.styleBtn(findViewById(R.id.btnRefreshFloating), UiStyle.MUTED)
@@ -310,6 +314,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupPackControls() {
+        findViewById<Button>(R.id.btnPatchNotes).setOnClickListener { UpdateHelper.showPatchNotesDialog(this) }
         findViewById<Button>(R.id.btnReportBug).setOnClickListener { openBugReport(null) }
         val openViewer = {
             val id = packIds[currentPackIndex]
