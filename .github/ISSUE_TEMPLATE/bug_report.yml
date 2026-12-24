@@ -1,0 +1,27 @@
+name: Bug Report
+description: Laporkan error, crash, atau fitur gagal di WA Sticker Batcher
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: kategori
+    attributes:
+      label: Kategori Masalah
+      options:
+        - Bug / Error Umum
+        - Crash / Force Close
+        - Gagal Konversi GIF / Klip
+        - Gagal Kirim ke WhatsApp
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Jelaskan masalahnya
+      placeholder: Apa yang terjadi dan langkah untuk mengulanginya?
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: Info Perangkat & Log
+      placeholder: Model HP, versi Android, atau tempel info otomatis dari app

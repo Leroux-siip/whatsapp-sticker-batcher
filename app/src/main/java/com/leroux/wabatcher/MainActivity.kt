@@ -87,8 +87,8 @@ class MainActivity : AppCompatActivity() {
     private val pickSlotReplace = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val idx = pendingSlotIndex; pendingSlotIndex = -1
         if (uri == null || idx !in 0..2) return@registerForActivityResult
-        val isVid = (contentResolver.getType(uri)?.lowercase() ?: "").startsWith("video/")
-        val ext = if (isVid) "mp4" else if ((contentResolver.getType(uri) ?: "").contains("gif")) "gif" else "img"
+        val mime = contentResolver.getType(uri)?.lowercase() ?: ""
+        val ext = if (mime.startsWith("video/")) "mp4" else if (mime.contains("gif")) "gif" else "img"
         val customDir = File(filesDir, "floating_custom").apply { mkdirs() }
         val target = File(customDir, "slot_${idx + 1}.$ext")
         customDir.listFiles()?.filter { it.name.startsWith("slot_${idx + 1}.") }?.forEach { it.delete() }
@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity() {
         if (uri == null || vFile == null) return@registerForActivityResult
         val aFile = File(cacheDir, "aud_${System.currentTimeMillis()}.m4a")
         if (!copyUriToFile(uri, aFile)) { Toast.makeText(this, "Gagal baca audio.", Toast.LENGTH_LONG).show(); return@registerForActivityResult }
-        createSoundClip(vFile, aFile)
+        createSoundClip(vFile, aFile, true)
     }
 
     private val pickMemeBase = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -113,6 +113,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SupportHelper.installCrashHandler(this)
         setContentView(R.layout.activity_main)
         applyInsetsAndLegacyPerm()
         bindAndStyleViews()
@@ -124,6 +125,23 @@ class MainActivity : AppCompatActivity() {
         refreshPackLabels()
         loadPackMeta()
         handleIncomingIntent(intent)
+        Thread { SupportHelper.cleanTempCache(this) }.start()
+        checkPendingCrashPrompt()
+    }
+
+    private fun checkPendingCrashPrompt() {
+        val crash = SupportHelper.getPendingCrash(this) ?: return
+        AlertDialog.Builder(this)
+            .setTitle("App Sempat Tertutup")
+            .setMessage("Terdeteksi crash di sesi sebelumnya. Mau kirim laporan otomatis ke GitHub biar cepat diperbaiki?")
+            .setPositiveButton("Kirim Laporan") { _, _ -> openBugReport(crash) }
+            .setNegativeButton("Abaikan") { _, _ -> SupportHelper.clearPendingCrash(this) }
+            .show()
+    }
+
+    private fun openBugReport(crash: String? = null) {
+        val summary = "Paket ${currentPackIndex + 1} (${packStickerCount(packIds[currentPackIndex])}/30)"
+        SupportHelper.openBugReportDialog(this, txtStatus.text?.toString().orEmpty(), summary, crash)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -154,12 +172,26 @@ class MainActivity : AppCompatActivity() {
             val type = i.type?.lowercase() ?: ""
             if (type == "text/plain") {
                 val txt = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
-                txtStatus.text = "Link diterima dari sosmed: ${txt.take(65)}"
-                AlertDialog.Builder(this).setTitle("Link Sosmed Diterima")
-                    .setMessage("Aplikasi offline tidak bisa download langsung dari link IG/TikTok/FB:\n\n$txt\n\nUnduh foto/videonya dulu lalu share filenya ke aplikasi ini.")
-                    .setPositiveButton("Pilih File Galeri") { _, _ ->
-                        pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                    }.setNegativeButton("Tutup", null).show()
+                val cleanUrl = SupportHelper.extractFirstUrl(txt)
+                txtStatus.text = "Link diterima: ${(cleanUrl ?: txt).take(60)}"
+                val builder = AlertDialog.Builder(this)
+                    .setTitle("Link Sosmed Diterima")
+                    .setMessage("Aplikasi 100% offline belum bisa download langsung dari link IG / TikTok / Pinterest / FB:\n\n$txt\n\nUnduh dulu foto/videonya lewat browser atau app aslinya, lalu pilih/share filenya ke sini.")
+                    .setPositiveButton("Pilih Galeri") { _, _ ->
+                        pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                if (cleanUrl != null) {
+                    builder.setNeutralButton("Buka Link") { _, _ ->
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl))) }
+                    }
+                    builder.setNegativeButton("Salin Link") { _, _ ->
+                        SupportHelper.copyToClipboard(this, "SosmedLink", cleanUrl)
+                        Toast.makeText(this, "Link disalin!", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    builder.setNegativeButton("Tutup", null)
+                }
+                builder.show()
             } else {
                 val uri = getStreamUri(i) ?: return
                 switchTab(false)
@@ -184,26 +216,32 @@ class MainActivity : AppCompatActivity() {
 
     private fun handlePickedUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        savePackMeta()
         val imgs = mutableListOf<Uri>(); val vids = mutableListOf<Uri>()
         uris.take(30).forEach { u ->
             if ((contentResolver.getType(u)?.lowercase() ?: "").startsWith("video/")) vids.add(u) else imgs.add(u)
         }
         if (imgs.isNotEmpty()) {
-            if (!requirePackMeta()) return
-            savePackMeta()
             val packId = packIds[currentPackIndex]
-            val tmpDir = File(cacheDir, "temp_in").apply { mkdirs() }
-            val outDir = File(filesDir, "packs/$packId").apply { deleteRecursively(); mkdirs() }
-            txtStatus.text = "Menyiapkan ${imgs.size} gambar..."
+            val outDir = File(filesDir, "packs/$packId").apply { mkdirs() }
+            val existing = packStickerCount(packId)
+            val remaining = 30 - existing
+            if (remaining <= 0) {
+                Toast.makeText(this, "Paket sudah penuh (30/30). Pilih slot lain atau hapus sebagian stiker.", Toast.LENGTH_LONG).show()
+                return
+            }
+            val targetImgs = imgs.take(remaining)
+            val tmpDir = File(cacheDir, "temp_in").apply { deleteRecursively(); mkdirs() }
+            txtStatus.text = "Menyiapkan ${targetImgs.size} gambar..."
             Thread {
-                val paths = imgs.mapIndexedNotNull { idx, u ->
+                val paths = targetImgs.mapIndexedNotNull { idx, u ->
                     val png = File(tmpDir, "in_$idx.png")
                     val bmp = decodeSampled(u, 1024)
                     if (bmp != null) { saveBitmapPng(bmp, png); bmp.recycle(); png.absolutePath }
                     else { val raw = File(tmpDir, "in_$idx.img"); if (copyUriToFile(u, raw)) raw.absolutePath else null }
                 }
                 runOnUiThread {
-                    if (paths.isNotEmpty()) runRustBatch(paths, outDir, 0)
+                    if (paths.isNotEmpty()) runRustBatch(paths, outDir)
                     else txtStatus.text = "Format gambar tidak didukung."
                 }
             }.start()
@@ -238,6 +276,8 @@ class MainActivity : AppCompatActivity() {
         txtStatus.background = UiStyle.box(this, UiStyle.INPUT, 12, UiStyle.CARD_STROKE)
         spinnerPack.background = UiStyle.box(this, UiStyle.INPUT, 12, UiStyle.CARD_STROKE)
 
+        UiStyle.styleBtn(findViewById(R.id.btnReportBug), "#3B1D2A", "#FBCFE8", 10, "#EC4899")
+        UiStyle.styleBtn(findViewById(R.id.btnViewPack), UiStyle.MUTED, radiusDp = 8)
         UiStyle.styleBtn(findViewById(R.id.btnRefreshFloating), UiStyle.MUTED)
         UiStyle.styleBtn(findViewById(R.id.btnSelectBatch), UiStyle.INDIGO)
         UiStyle.styleBtn(findViewById(R.id.btnVideoToGif), UiStyle.MUTED)
@@ -270,12 +310,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupPackControls() {
+        findViewById<Button>(R.id.btnReportBug).setOnClickListener { openBugReport(null) }
+        val openViewer = {
+            val id = packIds[currentPackIndex]
+            val title = editPackName.text.toString().trim().ifEmpty { "Paket ${currentPackIndex + 1}" }
+            SupportHelper.showPackViewerDialog(this, File(filesDir, "packs/$id"), title) {
+                bumpPackVersion(id); refreshPackLabels()
+            }
+        }
+        findViewById<Button>(R.id.btnViewPack).setOnClickListener { openViewer() }
+        txtPackCount.setOnClickListener { openViewer() }
+
         spinnerPack.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
                 if (updatingSpinner) return
                 if (isFirstSpinner) { isFirstSpinner = false; currentPackIndex = pos; loadPackMeta(); return }
-                savePackMetaIfFilled(); currentPackIndex = pos
-                editPackName.error = null; editPackDesc.error = null; loadPackMeta()
+                savePackMeta(); currentPackIndex = pos
+                editPackName.error = null; loadPackMeta()
             }
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
@@ -301,34 +352,66 @@ class MainActivity : AppCompatActivity() {
             true
         }
         findViewById<Button>(R.id.btnAddToWa).setOnClickListener {
-            if (!requirePackMeta()) return@setOnClickListener
             savePackMeta()
             val packId = packIds[currentPackIndex]
             val total = packStickerCount(packId)
-            if (total < 3) { Toast.makeText(this, "Minimal 3 stiker (sekarang $total).", Toast.LENGTH_LONG).show(); return@setOnClickListener }
-            val i = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
-                putExtra("sticker_pack_id", packId)
-                putExtra("sticker_pack_authority", "com.leroux.wabatcher.stickerprovider")
-                putExtra("sticker_pack_name", editPackName.text.toString().trim())
+            if (total < 3) {
+                Toast.makeText(this, "Minimal 3 stiker di paket ini (sekarang $total).", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
             }
-            try { startActivityForResult(i, 200) } catch (_: Exception) {
-                Toast.makeText(this, "WhatsApp tidak ditemukan.", Toast.LENGTH_LONG).show()
-            }
+            val name = editPackName.text.toString().trim()
+            if (name.isEmpty()) promptNameAndExport(packId) else launchWaStickerIntent(packId, name)
         }
         findViewById<Button>(R.id.btnClearPack).setOnClickListener {
             AlertDialog.Builder(this).setTitle("Kosongkan Paket ${currentPackIndex + 1}?")
-                .setMessage("Semua file stiker di slot ini akan dihapus.")
+                .setMessage("Semua stiker di slot ini akan dihapus.")
                 .setPositiveButton("Hapus") { _, _ ->
-                    File(filesDir, "packs/${packIds[currentPackIndex]}").deleteRecursively()
-                    refreshPackLabels(); txtStatus.text = "Paket ${currentPackIndex + 1} dikosongkan."
+                    val id = packIds[currentPackIndex]
+                    File(filesDir, "packs/$id").deleteRecursively()
+                    bumpPackVersion(id); refreshPackLabels()
+                    txtStatus.text = "Paket ${currentPackIndex + 1} dikosongkan."
                 }.setNegativeButton("Batal", null).show()
         }
+    }
+
+    private fun promptNameAndExport(packId: String) {
+        val pad = UiStyle.dp(this, 14)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val etN = EditText(this).apply { hint = "Wajib: Nama Paket Stiker"; setSingleLine(true) }
+        val etD = EditText(this).apply { hint = "Opsional: Deskripsi / Pembuat"; setText(editPackDesc.text.toString()) }
+        box.addView(etN); box.addView(etD)
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Beri Nama Paket Dulu")
+            .setView(box)
+            .setPositiveButton("Kirim ke WA", null)
+            .setNegativeButton("Batal", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val n = etN.text.toString().trim()
+                if (n.isEmpty()) { etN.error = "Nama paket wajib diisi!"; return@setOnClickListener }
+                editPackName.setText(n)
+                editPackDesc.setText(etD.text.toString().trim())
+                savePackMeta(); dlg.dismiss()
+                launchWaStickerIntent(packId, n)
+            }
+        }
+        dlg.show()
+    }
+
+    private fun launchWaStickerIntent(packId: String, name: String) {
+        val i = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
+            putExtra("sticker_pack_id", packId)
+            putExtra("sticker_pack_authority", "com.leroux.wabatcher.stickerprovider")
+            putExtra("sticker_pack_name", name)
+        }
+        try { startActivityForResult(i, 200) }
+        catch (_: Exception) { Toast.makeText(this, "WhatsApp tidak ditemukan.", Toast.LENGTH_LONG).show() }
     }
 
     private fun setupMemeStudio() {
         memeCanvas.onEditTextRequest = { layer -> promptTextDialog(layer) }
         memeCanvas.onBrushStateChanged = { on -> UiStyle.styleBtn(btnToolBrush, if (on) UiStyle.DANGER else UiStyle.MUTED, radiusDp = 10) }
-
         findViewById<Button>(R.id.btnMemeUndo).setOnClickListener { memeCanvas.undo() }
         findViewById<Button>(R.id.btnMemeFront).setOnClickListener { memeCanvas.bringSelectedToFront() }
         findViewById<Button>(R.id.btnMemeDelete).setOnClickListener { memeCanvas.deleteSelected() }
@@ -341,24 +424,20 @@ class MainActivity : AppCompatActivity() {
         btnToolBrush.setOnClickListener {
             val next = !memeCanvas.brushMode; memeCanvas.brushMode = next
             UiStyle.styleBtn(btnToolBrush, if (next) UiStyle.DANGER else UiStyle.MUTED, radiusDp = 10)
-            Toast.makeText(this, if (next) "Mode Kuas AKTIF" else "Mode Geser Layer", Toast.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.btnToolBg).setOnClickListener {
-            val names = arrayOf("Abu Gelap", "Hitam", "Putih", "Hijau Chroma", "Hapus Foto Base")
             val cols = intArrayOf(Color.parseColor("#1E293B"), Color.BLACK, Color.WHITE, Color.parseColor("#00B140"), 0)
-            AlertDialog.Builder(this).setTitle("Background Kanvas").setItems(names) { _, w ->
+            AlertDialog.Builder(this).setTitle("Background Kanvas").setItems(arrayOf("Abu Gelap", "Hitam", "Putih", "Hijau Chroma", "Hapus Foto Base")) { _, w ->
                 if (w == 4) memeCanvas.setBaseBitmap(null) else memeCanvas.setBgColor(cols[w])
             }.show()
         }
         findViewById<Button>(R.id.btnToolColor).setOnClickListener {
-            val names = arrayOf("Merah", "Putih", "Kuning", "Hijau WA", "Biru Cyan", "Pink", "Hitam")
             val hexes = arrayOf("#EF4444", "#FFFFFF", "#FACC15", "#25D366", "#38BDF8", "#F43F5E", "#000000")
-            AlertDialog.Builder(this).setTitle("Pilih Warna").setItems(names) { _, w -> memeCanvas.updateActiveColor(Color.parseColor(hexes[w])) }.show()
+            AlertDialog.Builder(this).setTitle("Pilih Warna").setItems(arrayOf("Merah", "Putih", "Kuning", "Hijau WA", "Biru Cyan", "Pink", "Hitam")) { _, w -> memeCanvas.updateActiveColor(Color.parseColor(hexes[w])) }.show()
         }
         findViewById<Button>(R.id.btnToolSize).setOnClickListener {
-            val names = arrayOf("Kecil", "Sedang", "Besar", "Ekstra Besar")
             val st = floatArrayOf(8f, 14f, 22f, 34f); val tf = floatArrayOf(0.08f, 0.11f, 0.15f, 0.20f)
-            AlertDialog.Builder(this).setTitle("Ukuran / Tebal").setItems(names) { _, w -> memeCanvas.updateActiveSize(st[w], tf[w]) }.show()
+            AlertDialog.Builder(this).setTitle("Ukuran / Tebal").setItems(arrayOf("Kecil", "Sedang", "Besar", "Ekstra Besar")) { _, w -> memeCanvas.updateActiveSize(st[w], tf[w]) }.show()
         }
         findViewById<Button>(R.id.btnMemeSave).setOnClickListener {
             val tmp = File(cacheDir, "meme_${System.currentTimeMillis()}.png")
@@ -367,7 +446,6 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, if (saved != null) "Tersimpan: $saved" else "Gagal simpan galeri.", Toast.LENGTH_LONG).show()
         }
         findViewById<Button>(R.id.btnMemeToSticker).setOnClickListener {
-            if (!requirePackMeta()) { switchTab(false); return@setOnClickListener }
             val tmp = File(cacheDir, "canvas_${System.currentTimeMillis()}.png")
             saveBitmapPng(memeCanvas.renderBitmap(1024), tmp)
             addSingleFileAsSticker(tmp); switchTab(false)
@@ -389,7 +467,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onResume() { super.onResume(); if (tabSticker.visibility == View.VISIBLE) setupFloatingShowcase(false) }
-    override fun onPause() { super.onPause(); slots.forEach { releasePlayer(it); it.loadedKey = "" } }
+    override fun onPause() { super.onPause(); savePackMeta(); slots.forEach { releasePlayer(it); it.loadedKey = "" } }
     override fun onDestroy() { slots.forEach { releasePlayer(it) }; super.onDestroy() }
 
     private fun initFloatingSlots() {
@@ -412,12 +490,8 @@ class MainActivity : AppCompatActivity() {
             val rot = PropertyValuesHolder.ofFloat(View.ROTATION, if (idx % 2 == 0) -6f else 6f, if (idx % 2 == 0) 6f else -6f)
             val alp = PropertyValuesHolder.ofFloat(View.ALPHA, 0.85f, 1.0f)
             ObjectAnimator.ofPropertyValuesHolder(parent, sx, sy, my, rot, alp).apply {
-                duration = 1650L
-                startDelay = idx * 550L
-                repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE
-                interpolator = AccelerateDecelerateInterpolator()
-                start()
+                duration = 1650L; startDelay = idx * 550L; repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE; interpolator = AccelerateDecelerateInterpolator(); start()
             }
             slots.add(SlotHolder(parent, iv, tv, bd))
         }
@@ -442,7 +516,6 @@ class MainActivity : AppCompatActivity() {
                 releasePlayer(slot); slot.loadedKey = "miss"; slot.badge.visibility = View.GONE
                 slot.textureView.visibility = View.GONE; slot.imageView.visibility = View.VISIBLE
                 slot.imageView.setImageResource(android.R.drawable.ic_menu_gallery)
-                slot.wrapper.setOnClickListener { Toast.makeText(this, "Aset default belum terpasang. Tahan lama untuk pilih file!", Toast.LENGTH_LONG).show() }
                 slot.wrapper.setOnLongClickListener { pendingSlotIndex = idx; pickSlotReplace.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)); true }
                 return@forEachIndexed
             }
@@ -544,18 +617,15 @@ class MainActivity : AppCompatActivity() {
     private fun showVideoActionDialog(file: File, slot: SlotHolder?) {
         val opts = arrayOf(
             if (slot != null) (if (slot.isMuted) "Nyalakan Suara Preview" else "Bisukan Suara Preview") else "Potong & Kirim ke WA (<=9.5d)",
-            "Klip Bersuara + Ganti Audio (M4A/AAC)",
-            "Ubah jadi GIF (Simpan Galeri)",
-            "Edit Frame di Meme Studio",
-            "Ambil Frame jadi Stiker",
-            "Kirim Video Bersuara ke WA"
+            "Klip Bersuara + Ganti Audio (M4A/AAC)", "Ubah jadi GIF (Simpan Galeri)",
+            "Edit Frame di Meme Studio", "Ambil Frame jadi Stiker", "Kirim Video Bersuara ke WA"
         )
         AlertDialog.Builder(this).setTitle("${file.name} (MP4)").setItems(opts) { _, w ->
             when (w) {
                 0 -> if (slot != null) {
                     val m = !slot.isMuted; if (!m) slots.forEach { it.isMuted = true; try { it.player?.setVolume(0f, 0f) } catch (_: Exception) {} }
                     slot.isMuted = m; val v = if (m) 0f else 1f; try { slot.player?.setVolume(v, v) } catch (_: Exception) {}
-                } else createSoundClip(file, null)
+                } else createSoundClip(file, null, true)
                 1 -> { pendingVideoForAudio = file; pickAudioForClip.launch(arrayOf("audio/mp4", "audio/aac", "video/mp4")) }
                 2 -> convertVideoToGif(file)
                 3 -> extractFrameFile(file)?.let { f -> decodeFileSampled(f, 1024)?.let { memeCanvas.setBaseBitmap(it) }; switchTab(true) }
@@ -575,12 +645,8 @@ class MainActivity : AppCompatActivity() {
                 if (err != null) {
                     if (audioOverride == null) {
                         txtStatus.text = "Codec tidak bisa dipotong, mengirim video asli ke WA..."
-                        Toast.makeText(this, "Gagal potong, kirim video asli ke WA", Toast.LENGTH_SHORT).show()
                         shareFileToWhatsApp(videoFile, "video/mp4")
-                    } else {
-                        txtStatus.text = err
-                        Toast.makeText(this, err, Toast.LENGTH_LONG).show()
-                    }
+                    } else { txtStatus.text = err; Toast.makeText(this, err, Toast.LENGTH_LONG).show() }
                     return@runOnUiThread
                 }
                 val saved = MediaClipHelper.saveToGallery(this, out, "video/mp4", out.name, true)
@@ -601,24 +667,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addSingleFileAsSticker(file: File) {
-        if (!requirePackMeta()) return
-        val outDir = File(filesDir, "packs/${packIds[currentPackIndex]}").apply { mkdirs() }
-        val ex = packStickerCount(packIds[currentPackIndex])
-        if (ex >= 30) { Toast.makeText(this, "Paket penuh (maks 30).", Toast.LENGTH_LONG).show(); return }
+        val packId = packIds[currentPackIndex]
+        val outDir = File(filesDir, "packs/$packId").apply { mkdirs() }
+        if (packStickerCount(packId) >= 30) { Toast.makeText(this, "Paket penuh (30/30).", Toast.LENGTH_LONG).show(); return }
         val png = File(cacheDir, "one_${System.currentTimeMillis()}.png")
         val bmp = decodeFileSampled(file, 1024)
         val path = if (bmp != null) { saveBitmapPng(bmp, png); bmp.recycle(); png.absolutePath } else file.absolutePath
-        runRustBatch(listOf(path), outDir, ex)
+        runRustBatch(listOf(path), outDir)
     }
 
-    private fun runRustBatch(paths: List<String>, outDir: File, startIndex: Int) {
-        if (!requirePackMeta()) return
-        savePackMeta(); val doCrop = chkCrop.isChecked; val pName = editPackName.text.toString().trim()
+    private fun runRustBatch(paths: List<String>, outDir: File) {
+        val packId = packIds[currentPackIndex]
+        val doCrop = chkCrop.isChecked
+        val pLabel = editPackName.text.toString().trim().ifEmpty { "Paket ${currentPackIndex + 1}" }
         txtStatus.text = "Memproses ${paths.size} stiker dengan Rust..."
         Thread {
-            val c = RustBridge.processBatch(paths.toTypedArray(), outDir.absolutePath, "", "", doCrop, startIndex)
-            val total = outDir.listFiles()?.count { it.extension == "webp" } ?: c
-            runOnUiThread { refreshPackLabels(); txtStatus.text = "Selesai! $total stiker di $pName (min. 3 untuk WA)." }
+            val ts = System.currentTimeMillis()
+            val tmpOut = File(cacheDir, "temp_out_$ts").apply { mkdirs() }
+            RustBridge.processBatch(paths.toTypedArray(), tmpOut.absolutePath, "", "", doCrop, 0)
+            val existing = packStickerCount(packId)
+            val remain = (30 - existing).coerceAtLeast(0)
+            val created = tmpOut.listFiles()?.filter { it.extension == "webp" }?.sortedBy { it.name } ?: emptyList()
+            var added = 0
+            created.take(remain).forEachIndexed { idx, f ->
+                val dest = File(outDir, "s_${ts}_${String.format("%02d", idx)}.webp")
+                if (runCatching { f.copyTo(dest, overwrite = true) }.isSuccess) added++
+            }
+            tmpOut.deleteRecursively()
+            if (added > 0) bumpPackVersion(packId)
+            val total = packStickerCount(packId)
+            runOnUiThread {
+                refreshPackLabels()
+                txtStatus.text = "Ditambah $added stiker! Total $total/30 di $pLabel (min. 3 untuk WA)."
+            }
         }.start()
     }
 
@@ -691,20 +772,18 @@ class MainActivity : AppCompatActivity() {
         }
     } catch (_: Exception) { null }
 
-    private fun requirePackMeta(): Boolean {
-        val n = editPackName.text.toString().trim(); val d = editPackDesc.text.toString().trim()
-        var ok = true
-        if (n.isEmpty()) { editPackName.error = "Wajib diisi!"; editPackName.requestFocus(); ok = false }
-        if (d.isEmpty()) { editPackDesc.error = "Wajib diisi!"; if (ok) editPackDesc.requestFocus(); ok = false }
-        if (!ok) Toast.makeText(this, "Isi Nama Paket & Deskripsi dulu!", Toast.LENGTH_LONG).show()
-        return ok
+    private fun bumpPackVersion(id: String) {
+        val p = getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
+        p.edit().putInt("${id}_ver", p.getInt("${id}_ver", 1) + 1).apply()
     }
 
     private fun refreshPackLabels() {
         updatingSpinner = true
         spinnerPack.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, packIds.mapIndexed { idx, id -> "Paket ${idx + 1} (${packStickerCount(id)}/30)" })
         spinnerPack.setSelection(currentPackIndex)
-        txtPackCount.text = "${packStickerCount(packIds[currentPackIndex])}/30"
+        val cnt = packStickerCount(packIds[currentPackIndex])
+        txtPackCount.text = "$cnt/30"
+        txtPackCount.setTextColor(Color.parseColor(if (cnt >= 3) UiStyle.WA_GREEN else UiStyle.AMBER))
         updatingSpinner = false
     }
 
@@ -719,16 +798,20 @@ class MainActivity : AppCompatActivity() {
         ed.putBoolean("empty_default_migrated_v1", true).apply()
     }
 
-    private fun savePackMetaIfFilled() { if (editPackName.text.toString().trim().isNotEmpty() && editPackDesc.text.toString().trim().isNotEmpty()) savePackMeta() }
     private fun savePackMeta() {
         val id = packIds[currentPackIndex]
-        getSharedPreferences("packs_meta", Context.MODE_PRIVATE).edit().putString("${id}_name", editPackName.text.toString().trim()).putString("${id}_desc", editPackDesc.text.toString().trim()).apply()
+        getSharedPreferences("packs_meta", Context.MODE_PRIVATE).edit()
+            .putString("${id}_name", editPackName.text.toString().trim())
+            .putString("${id}_desc", editPackDesc.text.toString().trim()).apply()
     }
+
     private fun loadPackMeta() {
         val p = getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
         val id = packIds[currentPackIndex]
         editPackName.setText(p.getString("${id}_name", ""))
         editPackDesc.setText(p.getString("${id}_desc", ""))
-        txtPackCount.text = "${packStickerCount(id)}/30"
+        val cnt = packStickerCount(id)
+        txtPackCount.text = "$cnt/30"
+        txtPackCount.setTextColor(Color.parseColor(if (cnt >= 3) UiStyle.WA_GREEN else UiStyle.AMBER))
     }
 }

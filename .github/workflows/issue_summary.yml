@@ -1,0 +1,67 @@
+name: Auto Summary Issues
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  summarize:
+    if: github.event_name == 'workflow_dispatch' || github.event.issue.title != '[AUTO] Ringkasan Bug & Feedback'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update Summary Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const summaryTitle = '[AUTO] Ringkasan Bug & Feedback';
+            const all = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'all', per_page: 100
+            });
+            const real = all.filter(i => !i.pull_request && i.title !== summaryTitle);
+            const open = real.filter(i => i.state === 'open');
+            const closed = real.filter(i => i.state === 'closed');
+            const hasLbl = (i, n) => i.labels.some(l => (typeof l === 'string' ? l : l.name).toLowerCase() === n);
+            const bugs = open.filter(i => hasLbl(i, 'bug'));
+            const crashes = open.filter(i => hasLbl(i, 'crash'));
+            const reqs = open.filter(i => hasLbl(i, 'enhancement'));
+            const esc = s => String(s || '').replace(/\r?\n/g, ' ').slice(0, 70);
+
+            const rows = open.slice(0, 15).map(i => {
+              const tags = i.labels.map(l => typeof l === 'string' ? l : l.name).join(', ') || '-';
+              const dt = (i.created_at || '').slice(0, 10);
+              return `| #${i.number} | ${tags} | [${esc(i.title)}](${i.html_url}) | ${dt} |`;
+            }).join('\n');
+
+            const crashList = crashes.slice(0, 10).map(i => `- #${i.number} [${esc(i.title)}](${i.html_url})`).join('\n') || '- Tidak ada crash terbuka.';
+
+            const body = [
+              `Terakhir diperbarui: **${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC**`,
+              '',
+              '### Statistik Ringkas',
+              `- **Total Open:** ${open.length}  |  **Closed:** ${closed.length}`,
+              `- **Bug Open:** ${bugs.length}  |  **Crash Open:** ${crashes.length}  |  **Request Fitur:** ${reqs.length}`,
+              '',
+              '### Prioritas Crash',
+              crashList,
+              '',
+              '### 15 Issue Open Terbaru',
+              open.length ? '| # | Label | Judul | Tanggal |\n| --- | --- | --- | --- |\n' + rows : '_Belum ada issue terbuka._',
+              '',
+              '_Tips: Pin issue ini agar selalu muncul paling atas di tab Issues._'
+            ].join('\n');
+
+            try {
+              await github.rest.issues.createLabel({ owner, repo, name: 'summary', color: '0e8a16', description: 'Ringkasan otomatis' });
+            } catch (_) {}
+
+            const existing = all.find(i => !i.pull_request && i.title === summaryTitle);
+            if (existing) {
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body, state: 'open' });
+            } else {
+              await github.rest.issues.create({ owner, repo, title: summaryTitle, body, labels: ['summary'] });
+            }

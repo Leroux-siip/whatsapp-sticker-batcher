@@ -1,0 +1,11 @@
+name: Request Fitur
+description: Usulkan fitur baru atau peningkatan aplikasi
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: ide
+    attributes:
+      label: Fitur yang diinginkan
+      placeholder: Jelaskan fitur dan kenapa membantu pengguna
+    validations:
+      required: true

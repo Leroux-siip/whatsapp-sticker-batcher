@@ -43,15 +43,17 @@ class StickerContentProvider : ContentProvider() {
         )
         val cursor = MatrixCursor(cols)
         val prefs = ctx.getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
-        val ids = if (targetId != null && targetId != "metadata") listOf(targetId) else listOf("paket_1", "paket_2", "paket_3", "paket_4", "paket_5", "paket_6", "paket_7", "paket_8", "paket_9", "paket_10")
+        val ids = if (targetId != null && targetId != "metadata") listOf(targetId)
+        else (1..10).map { "paket_$it" }
 
         for (id in ids) {
             val dir = File(ctx.filesDir, "packs/$id")
             val files = dir.listFiles()?.filter { it.extension == "webp" }?.sortedBy { it.name } ?: emptyList()
             if (files.size >= 3) {
-                val name = prefs.getString("${id}_name", id) ?: id
-                val desc = prefs.getString("${id}_desc", "Leroux Batcher") ?: "Leroux Batcher"
-                cursor.addRow(arrayOf(id, name, desc, files.first().name, "", "", "", "", "", "", "1", 0, 0))
+                val name = prefs.getString("${id}_name", "")?.trim().orEmpty().ifEmpty { id }
+                val desc = prefs.getString("${id}_desc", "")?.trim().orEmpty().ifEmpty { "WA Sticker Batcher" }
+                val ver = prefs.getInt("${id}_ver", 1).toString()
+                cursor.addRow(arrayOf(id, name, desc, files.first().name, "", "", "", "", "", "", ver, 0, 0))
             }
         }
         return cursor
@@ -61,9 +63,7 @@ class StickerContentProvider : ContentProvider() {
         val cursor = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji"))
         val dir = File(ctx.filesDir, "packs/$packId")
         val files = dir.listFiles()?.filter { it.extension == "webp" }?.sortedBy { it.name } ?: emptyList()
-        for (f in files) {
-            cursor.addRow(arrayOf(f.name, "😂"))
-        }
+        for (f in files) cursor.addRow(arrayOf(f.name, "\uD83D\uDE02"))
         return cursor
     }
 
