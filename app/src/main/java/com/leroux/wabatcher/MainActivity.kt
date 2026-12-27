@@ -136,6 +136,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         SupportHelper.installCrashHandler(this)
         setContentView(R.layout.activity_main)
+        applySystemBarInsets()
         applyInsetsAndLegacyPerm()
         bindAndStyleViews()
         migrateOldDefaultsOnce()
@@ -515,6 +516,45 @@ findViewById<Button>(R.id.btnPhotoSound).setOnClickListener {
 
     override fun onResume() { super.onResume(); if (tabSticker.visibility == View.VISIBLE) setupFloatingShowcase(false) }
     override fun onPause() { super.onPause(); savePackMeta(); slots.forEach { releasePlayer(it); it.loadedKey = "" } }
+    private fun applySystemBarInsets() {
+        val root = findViewById<android.view.View?>(android.R.id.content) ?: return
+        val baseLeft = root.paddingLeft
+        val baseTop = root.paddingTop
+        val baseRight = root.paddingRight
+        val baseBottom = root.paddingBottom
+        window.decorView.setBackgroundColor(android.graphics.Color.parseColor("#0B1120"))
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(0, mask)
+        }
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() or
+                        android.view.WindowInsets.Type.displayCutout() or
+                        android.view.WindowInsets.Type.ime()
+                )
+                v.setPadding(
+                    baseLeft + bars.left,
+                    baseTop + bars.top,
+                    baseRight + bars.right,
+                    baseBottom + bars.bottom
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(
+                    baseLeft + insets.systemWindowInsetLeft,
+                    baseTop + insets.systemWindowInsetTop,
+                    baseRight + insets.systemWindowInsetRight,
+                    baseBottom + insets.systemWindowInsetBottom
+                )
+            }
+            insets
+        }
+        root.requestApplyInsets()
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {

@@ -26,28 +26,20 @@ object UpdateHelper {
     private const val CHECK_COOLDOWN_MS = 30_000L
 
     private const val NOTES_ID =
-        "• Foto/Meme + Suara: gabungkan foto/meme dengan MP3/M4A/video MP4 jadi klip 512x512 (<=9.5d) siap buat Sound Sticker WA.\n" +
-        "• Update langsung di dalam aplikasi lewat GitHub Releases (download progress bar + installer Android).\n" +
-        "• Patch notes bilingual (Bahasa Indonesia & Inggris), tampil 1x setelah update dan lewat tombol Patch.\n" +
-        "• Upload bebas dulu! Nama Paket baru wajib saat kirim ke WA, Deskripsi opsional.\n" +
-        "• Tambah stiker tidak menimpa isi lama + tombol Lihat / X/30 untuk hapus satuan.\n" +
-        "• Tombol terpisah: Foto Stiker & GIF / Bersuara (tombol Klip digabung: GIF Bersuara MP4 <=9.5d ke WA, GIF Bisu .gif, atau ganti audio M4A/AAC).\n" +
-        "• Support gambar Pinterest/AVIF (otomatis konversi PNG) & dialog link sosmed lebih pintar.\n" +
-        "• Tombol Lapor Bug + deteksi crash otomatis ke GitHub Issues."
+        "• Perbaikan build StickerContentProvider & optimisasi akhir lintas-versi.\n" +
+        "• Optimisasi Android 16 & siap Android 17+: 16 KB page alignment (Rust), useLegacyPackaging false, Edge-to-Edge WindowInsets, dan Predictive Back.\n" +
+        "• Foto Stiker batch & Video ke GIF otomatis 1 klik (auto-skip intro gelap).\n" +
+        "• Foto/Meme + Suara: gabungkan foto/meme dengan MP3/M4A/AAC/OGG atau suara MP4 jadi klip 512x512 (<=9.5d) bahan Sound Sticker WA.\n" +
+        "• Hook WA Business, App Shortcuts, menu Edit dengan..., share multi-app (Telegram/Discord/Drive), dan Backup paket .zip.\n" +
+        "• Keystore tetap, cek update + patch notes otomatis saat buka app (ID/EN), serta optimisasi memori onTrimMemory + Glide."
 
     private const val NOTES_EN =
-        "• Photo/Meme + Sound: combine any photo/meme with MP3/M4A/MP4 audio into a 512x512 clip (<=9.5s) ready for WhatsApp Sound Stickers.\n" +
-        "• Direct in-app updates via GitHub Releases (download progress bar + Android installer).\n" +
-        "• Bilingual patch notes (Indonesian & English), shown once after updating and via the Patch button.\n" +
-        "• Upload-first workflow: Pack Name is only required on WhatsApp export; Description is optional.\n" +
-        "• Append-safe packs + pack viewer (Lihat / X/30) to inspect and delete individual stickers.\n" +
-        "• Direct buttons: Foto Stiker & GIF / Bersuara (Clip button merged: GIF with Sound MP4 <=9.5s to WA, silent .gif, or swap audio with M4A/AAC).\n" +
-        "• Pinterest/AVIF normalization to PNG & improved social link dialog.\n" +
-        "• Built-in Bug Report button + automatic crash capture to GitHub Issues."
-
-    data class ReleaseInfo(val tag: String, val body: String, val apkUrl: String?, val pageUrl: String)
-
-    @Suppress("DEPRECATION")
+        "• Fixed StickerContentProvider build error and finalized cross-version optimizations.\n" +
+        "• Android 16 optimization & Android 17+ readiness: 16 KB page alignment (Rust), useLegacyPackaging false, Edge-to-Edge WindowInsets, and Predictive Back.\n" +
+        "• Batch Foto Stiker & 1-tap automatic Video ke GIF (auto-skips dark intros).\n" +
+        "• Photo/Meme + Sound: combine any photo/meme with MP3/M4A/AAC/OGG or MP4 audio into a 512x512 clip (<=9.5s) ready for WhatsApp Sound Stickers.\n" +
+        "• WA Business hooks, App Shortcuts, Edit with... intent, multi-app share (Telegram/Discord/Drive), and .zip pack backup.\n" +
+        "• Fixed signing keystore, instant launch update & bilingual patch notes check, plus onTrimMemory + Glide cleanup."
     fun currentVersionName(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.2.0"
     } catch (_: Exception) { "2.2.0" }

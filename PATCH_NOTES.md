@@ -1,27 +1,29 @@
 ## Bahasa Indonesia
-### Yang Baru di Rilis Ini
-- **Hook WA Business, App Shortcuts & Backup ZIP:** Export/share kini mendukung WhatsApp Business & app lain (Telegram/Discord/Drive). Tambah App Shortcuts (tahan lama ikon app), terima menu *Edit dengan...*, dan tombol **Backup .zip** di dialog **Lihat**. Optimisasi memori (`onTrimMemory`) & binary Rust lebih ramping.
-- **Keystore Tetap & Update Langsung:** Semua build berikutnya memakai tanda tangan tetap agar update bisa langsung menimpa tanpa uninstall (*khusus pindah dari APK lama, uninstall 1x dulu*). Cek update + patch notes kini langsung muncul tiap buka app.
-- **Foto/Meme + Suara (Bahan Sound Sticker):** Gabungkan foto statis atau hasil Meme Studio dengan audio MP3/M4A/AAC/OGG atau suara dari video MP4 menjadi klip `512x512` (<=9.5 detik), otomatis tersimpan di Galeri & langsung share ke WhatsApp.
-- **Update Langsung di Aplikasi (In-App Updater):** Cek versi terbaru dari GitHub Releases, unduh APK dengan progress bar, lalu langsung update tanpa buka browser.
-- **Patch Notes Bilingual (ID / EN):** Info pembaruan tersedia dalam Bahasa Indonesia & Inggris (otomatis tampil sekali setelah update & bisa dibuka lewat tombol **Patch**).
-- **Alur Bebas & Lebih Praktis:** Bisa langsung upload foto/video dulu; Nama Paket baru wajib saat kirim ke WhatsApp, dan Deskripsi sekarang opsional.
-- **Append-Safe & Lihat Paket:** Tambah stiker tidak menimpa stiker lama. Ketuk **Lihat** atau angka `X/30` untuk cek & hapus stiker satuan.
-- **Tombol Langsung Tanpa Menu Berulang:** `Foto Stiker` dan `GIF / Bersuara` (tombol Klip dihapus; pilih GIF Bersuara MP4 <=9.5d ke WA, GIF Bisu `.gif`, atau ganti audio M4A/AAC).
-- **Dukungan Link Sosmed & Pinterest:** Format gambar dari Pinterest/AVIF dinormalisasi otomatis ke PNG. Link teks dari IG/TikTok/Pinterest/FB menyediakan tombol **Buka Link** & **Salin Link**.
-- **Lapor Bug ke GitHub:** Tombol **Lapor** di header + deteksi crash otomatis untuk mengirim laporan langsung ke GitHub Issues.
+
+### Rilis Final & Optimisasi Lintas-Versi
+- **Perbaikan Build & Stabilitas:** Memperbaiki ambiguitas tipe Kotlin pada `StickerContentProvider.kt` serta merapikan seluruh hook dan optimisasi aplikasi.
+- **Optimisasi Android 16 & Kesiapan Android 17+:** Menambahkan *16 KB memory page alignment* pada library native Rust (`librust_core.so`), `useLegacyPackaging false`, *Edge-to-Edge* aman (`WindowInsets` untuk status bar, gesture bar, display cutout, & keyboard), dukungan *Predictive Back*, izin storage lama terbatas `maxSdkVersion`, serta bebas kunci orientasi layar untuk split-screen/tablet/foldable.
+- **Semua Fitur Utama Aktif:**
+  - **Stiker & GIF:** `Foto Stiker` batch, `Video ke GIF` otomatis 1 klik (auto-skip intro gelap), serta `Foto + Suara` (MP3/M4A/AAC/OGG/MP4 → klip `512x512` ≤9,5 detik untuk bahan Sound Sticker WhatsApp).
+  - **Meme Studio:** Editor meme bawaan (Simpan PNG, Jadi Stiker, **`+ Suara`**, Share WA).
+  - **Hook Ekosistem (`WaHooks.kt`):** Mendukung WhatsApp biasa, WhatsApp Business, share multi-app (Telegram/Discord/Drive), App Shortcuts (tahan lama ikon app), intent *Edit dengan...*, **Backup `.zip`** di dialog **Lihat**, serta hook siap pakai jika WhatsApp kelak membuka API resmi Sound Sticker pihak ketiga.
+  - **Updater & Keamanan:** Menggunakan keystore tetap (`DEBUG_KEYSTORE_B64`) agar update langsung menimpa tanpa uninstall ulang, cek update + patch notes otomatis saat buka app (ID/EN), pelaporan bug GitHub, pembersihan memori `onTrimMemory` / `onLowMemory` + Glide, serta proteksi *path traversal* di `StickerContentProvider`.
+
+### Catatan
+- Format `.gif` asli tidak mendukung audio; gunakan **Foto + Suara** untuk menyiapkan bahan Sound Sticker bawaan WhatsApp.
 
 ---
 
 ## English
-### What's New in This Release
-- **WA Business Hooks, App Shortcuts & ZIP Backup:** Export/share now supports WhatsApp Business and other apps (Telegram/Discord/Drive). Added App Shortcuts (long-press icon), *Edit with...* intent handling, and **Backup .zip** in the pack viewer. Added `onTrimMemory` cleanup & leaner Rust release builds.
-- **Consistent Signing & Instant Update Notes:** All future builds share a fixed keystore so updates overwrite smoothly without uninstalling (*one-time reinstall required from older randomly-signed builds*). Update & patch notes now appear right on app launch.
-- **Photo/Meme + Sound (Sound Sticker Clip):** Combine any static photo or Meme Studio canvas with MP3/M4A/AAC/OGG audio or sound extracted from an MP4 video into a `512x512` clip (<=9.5s), auto-saved to Gallery and shared directly to WhatsApp.
-- **In-App Updater:** Check the latest version from GitHub Releases, download the APK with a progress bar, and launch the Android installer directly.
-- **Bilingual Patch Notes (ID / EN):** Release notes are available in Indonesian and English (shown once after updating and anytime via the **Patch** button).
-- **Upload-First Workflow:** Pick photos or videos first; Pack Name is only required when exporting to WhatsApp, and Description is now optional.
-- **Append-Safe Packs & Viewer:** Adding new stickers keeps existing ones. Tap **Lihat** or the `X/30` counter to preview and delete individual stickers.
-- **Direct Action Buttons:** Separate shortcuts for `Foto Stiker`, `Video ke GIF`, and `Klip Bersuara` (auto-trim <=9.5s & share to WA; long-press to replace audio with M4A/AAC).
-- **Better Social & Pinterest Support:** Incoming images (including Pinterest/AVIF) are normalized to PNG. Shared social links provide **Open Link** & **Copy Link** actions.
-- **GitHub Bug Reporting:** Built-in **Lapor** button plus automatic crash capture that opens a pre-filled GitHub Issue.
+
+### Final Release & Forward-Compatibility Optimization
+- **Build & Stability Fix:** Resolved Kotlin overload ambiguity in `StickerContentProvider.kt` and finalized all hooks and optimizations.
+- **Android 16 Optimization & Android 17+ Readiness:** Added *16 KB memory page alignment* to the native Rust library (`librust_core.so`), `useLegacyPackaging false`, safe *Edge-to-Edge* `WindowInsets` (system bars, display cutout, and IME keyboard), *Predictive Back*, `maxSdkVersion` guards on legacy storage permissions, and no portrait orientation lock for split-screen/tablets/foldables.
+- **All Core Features Finalized:**
+  - **Stickers & GIFs:** Batch `Foto Stiker`, 1-tap automatic `Video ke GIF` (auto-skips dark intros), and `Foto + Suara` (MP3/M4A/AAC/OGG/MP4 → `512x512` clip ≤9.5s ready for WhatsApp Sound Stickers).
+  - **Meme Studio:** Built-in meme editor (Save PNG, Sticker, **`+ Suara`**, Share WA).
+  - **Ecosystem Hooks (`WaHooks.kt`):** WhatsApp & WhatsApp Business support, multi-app share (Telegram/Discord/Drive), App Shortcuts (long-press icon), *Edit with...* intent, **Backup `.zip`** in the pack viewer, plus future-ready hooks for official third-party Sound Sticker APIs.
+  - **Updater & Hardening:** Fixed signing keystore (`DEBUG_KEYSTORE_B64`) so updates overwrite seamlessly, instant launch update & bilingual patch notes check, GitHub bug reporting, `onTrimMemory` / `onLowMemory` + Glide cleanup, and canonical path validation in `StickerContentProvider`.
+
+### Notes
+- Native `.gif` files cannot store audio; use **Foto + Suara** to prepare WhatsApp Sound Sticker clips.

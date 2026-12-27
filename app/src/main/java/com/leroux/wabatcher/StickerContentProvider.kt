@@ -34,13 +34,13 @@ class StickerContentProvider : ContentProvider() {
     }
 
     private fun buildMetadataCursor(ctx: Context, targetId: String?): Cursor {
-        val cols = arrayOf(
+        val cols = mutableListOf(
             "sticker_pack_identifier", "sticker_pack_name", "sticker_pack_publisher",
             "sticker_pack_icon", "android_play_store_link", "ios_app_download_link",
             "sticker_pack_publisher_email", "sticker_pack_publisher_website",
             "sticker_pack_privacy_policy_website", "sticker_pack_license_agreement_website",
             "image_data_version", "avoid_cache", "animated_sticker_pack"
-        ) + WaHooks.extraMetadataColumns()
+        ).apply { addAll(WaHooks.extraMetadataColumns()) }.toTypedArray()
         val cursor = MatrixCursor(cols)
         val prefs = ctx.getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
         val ids = if (targetId != null && targetId != "metadata") listOf(targetId)
@@ -55,9 +55,9 @@ class StickerContentProvider : ContentProvider() {
                 val desc = prefs.getString("${id}_desc", "")?.trim().orEmpty().ifEmpty { "WA Sticker Batcher" }
                 val ver = prefs.getInt("${id}_ver", 1).toString()
                 val anim = if (WaHooks.isAnimatedPack(ctx, id)) 1 else 0
-                val row: Array<Any> = arrayOf<Any>(
+                val row = mutableListOf<Any>(
                     id, name, desc, files.first().name, "", "", "", "", "", "", ver, 0, anim
-                ) + WaHooks.extraMetadataValues()
+                ).apply { addAll(WaHooks.extraMetadataValues()) }.toTypedArray()
                 cursor.addRow(row)
             }
         }

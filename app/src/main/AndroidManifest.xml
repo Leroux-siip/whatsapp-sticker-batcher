@@ -10,7 +10,7 @@
             <package android:name="org.telegram.messenger" />
         <package android:name="com.discord" />
     </queries>
-    <application
+    <application android:enableOnBackInvokedCallback="true"
         android:allowBackup="true"
         android:largeHeap="true"
         android:label="WhatsApp Sticker Batcher"
