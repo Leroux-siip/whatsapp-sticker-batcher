@@ -1,5 +1,6 @@
 ## Bahasa Indonesia
 ### Yang Baru di Rilis Ini
+- **Foto/Meme + Suara (Bahan Sound Sticker):** Gabungkan foto statis atau hasil Meme Studio dengan audio MP3/M4A/AAC/OGG atau suara dari video MP4 menjadi klip `512x512` (<=9.5 detik), otomatis tersimpan di Galeri & langsung share ke WhatsApp.
 - **Update Langsung di Aplikasi (In-App Updater):** Cek versi terbaru dari GitHub Releases, unduh APK dengan progress bar, lalu langsung update tanpa buka browser.
 - **Patch Notes Bilingual (ID / EN):** Info pembaruan tersedia dalam Bahasa Indonesia & Inggris (otomatis tampil sekali setelah update & bisa dibuka lewat tombol **Patch**).
 - **Alur Bebas & Lebih Praktis:** Bisa langsung upload foto/video dulu; Nama Paket baru wajib saat kirim ke WhatsApp, dan Deskripsi sekarang opsional.
@@ -12,6 +13,7 @@
 
 ## English
 ### What's New in This Release
+- **Photo/Meme + Sound (Sound Sticker Clip):** Combine any static photo or Meme Studio canvas with MP3/M4A/AAC/OGG audio or sound extracted from an MP4 video into a `512x512` clip (<=9.5s), auto-saved to Gallery and shared directly to WhatsApp.
 - **In-App Updater:** Check the latest version from GitHub Releases, download the APK with a progress bar, and launch the Android installer directly.
 - **Bilingual Patch Notes (ID / EN):** Release notes are available in Indonesian and English (shown once after updating and anytime via the **Patch** button).
 - **Upload-First Workflow:** Pick photos or videos first; Pack Name is only required when exporting to WhatsApp, and Description is now optional.

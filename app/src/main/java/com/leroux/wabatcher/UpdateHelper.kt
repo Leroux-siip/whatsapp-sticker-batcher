@@ -26,6 +26,7 @@ object UpdateHelper {
     private const val CHECK_COOLDOWN_MS = 6L * 3600L * 1000L
 
     private const val NOTES_ID =
+        "• Foto/Meme + Suara: gabungkan foto/meme dengan MP3/M4A/video MP4 jadi klip 512x512 (<=9.5d) siap buat Sound Sticker WA.\n" +
         "• Update langsung di dalam aplikasi lewat GitHub Releases (download progress bar + installer Android).\n" +
         "• Patch notes bilingual (Bahasa Indonesia & Inggris), tampil 1x setelah update dan lewat tombol Patch.\n" +
         "• Upload bebas dulu! Nama Paket baru wajib saat kirim ke WA, Deskripsi opsional.\n" +
@@ -35,6 +36,7 @@ object UpdateHelper {
         "• Tombol Lapor Bug + deteksi crash otomatis ke GitHub Issues."
 
     private const val NOTES_EN =
+        "• Photo/Meme + Sound: combine any photo/meme with MP3/M4A/MP4 audio into a 512x512 clip (<=9.5s) ready for WhatsApp Sound Stickers.\n" +
         "• Direct in-app updates via GitHub Releases (download progress bar + Android installer).\n" +
         "• Bilingual patch notes (Indonesian & English), shown once after updating and via the Patch button.\n" +
         "• Upload-first workflow: Pack Name is only required on WhatsApp export; Description is optional.\n" +

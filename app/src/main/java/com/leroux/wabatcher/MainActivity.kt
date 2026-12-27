@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private var updatingSpinner = false
     private var pendingSlotIndex = -1
     private var pendingVideoForAudio: File? = null
+    private var pendingPhotoForSound: Bitmap? = null
     private var videoPickMode = 0
 
     private lateinit var btnTabSticker: Button
@@ -101,6 +102,25 @@ class MainActivity : AppCompatActivity() {
         val aFile = File(cacheDir, "aud_${System.currentTimeMillis()}.m4a")
         if (!copyUriToFile(uri, aFile)) { Toast.makeText(this, "Gagal baca audio.", Toast.LENGTH_LONG).show(); return@registerForActivityResult }
         createSoundClip(vFile, aFile, true)
+    }
+
+    private val pickPhotoForSound = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val u = uri ?: return@registerForActivityResult
+        val bmp = decodeSampled(u, 1024)
+        if (bmp == null) { Toast.makeText(this, "Gagal baca foto.", Toast.LENGTH_LONG).show(); return@registerForActivityResult }
+        pendingPhotoForSound = bmp
+        Toast.makeText(this, "Pilih suara (MP3 / M4A / AAC / video MP4)", Toast.LENGTH_SHORT).show()
+        pickAudioForPhotoClip.launch(arrayOf("audio/*", "video/mp4"))
+    }
+
+    private val pickAudioForPhotoClip = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val bmp = pendingPhotoForSound; pendingPhotoForSound = null
+        if (uri == null || bmp == null) { bmp?.recycle(); return@registerForActivityResult }
+        val mime = (contentResolver.getType(uri) ?: "").lowercase()
+        val ext = when { mime.contains("mp3") || mime.contains("mpeg") -> "mp3"; mime.contains("video") -> "mp4"; else -> "aud" }
+        val aFile = File(cacheDir, "psnd_${System.currentTimeMillis()}.$ext")
+        if (!copyUriToFile(uri, aFile)) { bmp.recycle(); Toast.makeText(this, "Gagal baca suara.", Toast.LENGTH_LONG).show(); return@registerForActivityResult }
+        createPhotoSoundClip(bmp, aFile)
     }
 
     private val pickMemeBase = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -286,6 +306,7 @@ class MainActivity : AppCompatActivity() {
         UiStyle.styleBtn(findViewById(R.id.btnSelectBatch), UiStyle.INDIGO)
         UiStyle.styleBtn(findViewById(R.id.btnVideoToGif), UiStyle.MUTED)
         UiStyle.styleBtn(findViewById(R.id.btnSoundClip), UiStyle.AMBER, "#1E1400")
+        UiStyle.styleBtn(findViewById(R.id.btnPhotoSound), "#1E293B", "#FDE68A", 12, UiStyle.AMBER)
         UiStyle.styleBtn(findViewById(R.id.btnAddToWa), UiStyle.WA_GREEN, "#062A13")
         UiStyle.styleBtn(findViewById(R.id.btnClearPack), UiStyle.INPUT, "#FCA5A5", 10, UiStyle.DANGER)
 
@@ -295,6 +316,7 @@ class MainActivity : AppCompatActivity() {
             .forEach { UiStyle.styleBtn(findViewById(it), UiStyle.MUTED, radiusDp = 10) }
         UiStyle.styleBtn(findViewById(R.id.btnMemeSave), UiStyle.MUTED)
         UiStyle.styleBtn(findViewById(R.id.btnMemeToSticker), UiStyle.INDIGO)
+        UiStyle.styleBtn(findViewById(R.id.btnMemeSound), UiStyle.AMBER, "#1E1400")
         UiStyle.styleBtn(findViewById(R.id.btnMemeShare), UiStyle.WA_GREEN, "#062A13")
     }
 
@@ -355,6 +377,9 @@ class MainActivity : AppCompatActivity() {
             videoPickMode = 3
             pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             true
+        }
+        findViewById<Button>(R.id.btnPhotoSound).setOnClickListener {
+            pickPhotoForSound.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         findViewById<Button>(R.id.btnAddToWa).setOnClickListener {
             savePackMeta()
@@ -454,6 +479,11 @@ class MainActivity : AppCompatActivity() {
             val tmp = File(cacheDir, "canvas_${System.currentTimeMillis()}.png")
             saveBitmapPng(memeCanvas.renderBitmap(1024), tmp)
             addSingleFileAsSticker(tmp); switchTab(false)
+        }
+        findViewById<Button>(R.id.btnMemeSound).setOnClickListener {
+            pendingPhotoForSound = memeCanvas.renderBitmap(512)
+            Toast.makeText(this, "Pilih suara (MP3 / M4A / AAC / video MP4)", Toast.LENGTH_SHORT).show()
+            pickAudioForPhotoClip.launch(arrayOf("audio/*", "video/mp4"))
         }
         findViewById<Button>(R.id.btnMemeShare).setOnClickListener {
             val tmp = File(cacheDir, "share_meme_${System.currentTimeMillis()}.png")
@@ -610,11 +640,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showImageActionDialog(file: File, kind: MediaKind) {
-        AlertDialog.Builder(this).setTitle(file.name).setItems(arrayOf("Edit di Meme Studio", "Jadikan Stiker Paket Aktif", "Kirim ke WhatsApp")) { _, w ->
+        AlertDialog.Builder(this).setTitle(file.name).setItems(arrayOf("Edit di Meme Studio", "Jadikan Stiker Paket Aktif", "Kirim ke WhatsApp", "Foto + Suara (Klip MP4)")) { _, w ->
             when (w) {
                 0 -> { decodeFileSampled(file, 1024)?.let { memeCanvas.setBaseBitmap(it) }; switchTab(true) }
                 1 -> addSingleFileAsSticker(file)
                 2 -> shareFileToWhatsApp(file, if (kind == MediaKind.GIF) "image/gif" else if (kind == MediaKind.ANIM_WEBP) "image/webp" else "image/*")
+                3 -> {
+                    val bmp = decodeFileSampled(file, 1024)
+                    if (bmp != null) {
+                        pendingPhotoForSound = bmp
+                        Toast.makeText(this, "Pilih suara (MP3 / M4A / AAC / video MP4)", Toast.LENGTH_SHORT).show()
+                        pickAudioForPhotoClip.launch(arrayOf("audio/*", "video/mp4"))
+                    }
+                }
             }
         }.show()
     }
@@ -657,6 +695,31 @@ class MainActivity : AppCompatActivity() {
                 val saved = MediaClipHelper.saveToGallery(this, out, "video/mp4", out.name, true)
                 txtStatus.text = "Klip siap & disimpan: ${saved ?: out.name}"
                 if (autoShare) shareFileToWhatsApp(out, "video/mp4")
+            }
+        }.start()
+    }
+
+    private fun createPhotoSoundClip(photo: Bitmap, audioFile: File) {
+        txtStatus.text = "Merakit Foto + Suara (<=9.5 detik)..."
+        Thread {
+            val out = File(cacheDir, "photo_sound_${System.currentTimeMillis()}.mp4")
+            val err = try {
+                PhotoAudioClipHelper.buildPhotoSoundMp4(photo, audioFile, out, cacheDir) { pct ->
+                    runOnUiThread { txtStatus.text = "Merakit Foto + Suara... $pct%" }
+                }
+            } finally {
+                photo.recycle()
+                runCatching { audioFile.delete() }
+            }
+            runOnUiThread {
+                if (err != null) {
+                    txtStatus.text = err
+                    Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val saved = MediaClipHelper.saveToGallery(this, out, "video/mp4", out.name, true)
+                txtStatus.text = "Siap! Tersimpan di ${saved ?: out.name}. Pilih di Buat Stiker WA!"
+                shareFileToWhatsApp(out, "video/mp4")
             }
         }.start()
     }
