@@ -163,11 +163,12 @@ object UpdateHelper {
         if (text.isEmpty()) return if (isEn) NOTES_EN else NOTES_ID
         val idx = text.indexOf("## English", ignoreCase = true)
         if (idx == -1) return text
-        return if (isEn) {
+        val section = if (isEn) {
             text.substring(idx).replaceFirst(Regex("(?i)##\\s*English\\s*"), "").trim()
         } else {
             text.substring(0, idx).replace(Regex("(?m)^---+\\s*$"), "").replaceFirst(Regex("(?i)##\\s*Bahasa Indonesia\\s*"), "").trim()
-        }.ifEmpty { if (isEn) NOTES_EN else NOTES_ID }
+        }
+        return section.ifEmpty { if (isEn) NOTES_EN else NOTES_ID }
     }
 
     fun checkForUpdate(activity: Activity, silent: Boolean) {
@@ -272,13 +273,13 @@ object UpdateHelper {
             }
         }
         box.addView(status); box.addView(bar)
-        @Volatile var cancelled = false
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
 
         val dlg = AlertDialog.Builder(activity)
             .setTitle("Mengunduh ${info.tag}")
             .setView(box)
             .setCancelable(false)
-            .setNegativeButton("Batal") { _, _ -> cancelled = true }
+            .setNegativeButton("Batal") { _, _ -> cancelled.set(true) }
             .create()
         dlg.show()
 
@@ -300,7 +301,7 @@ object UpdateHelper {
                         var lastUi = 0L
                         while (true) {
                             val r = inp.read(buf)
-                            if (r == -1 || cancelled) break
+                            if (r == -1 || cancelled.get()) break
                             out.write(buf, 0, r)
                             done += r
                             val now = System.currentTimeMillis()
@@ -319,7 +320,7 @@ object UpdateHelper {
                         }
                     }
                 }
-                ok = !cancelled && apkFile.exists() && apkFile.length() > 0L
+                ok = !cancelled.get() && apkFile.exists() && apkFile.length() > 0L
                 if (!ok && apkFile.exists()) apkFile.delete()
             } catch (e: Exception) {
                 errMsg = e.message ?: "Error download"
@@ -331,7 +332,7 @@ object UpdateHelper {
             activity.runOnUiThread {
                 if (!alive(activity)) return@runOnUiThread
                 runCatching { dlg.dismiss() }
-                if (cancelled) {
+                if (cancelled.get()) {
                     Toast.makeText(activity, "Download dibatalkan.", Toast.LENGTH_SHORT).show()
                 } else if (!ok) {
                     AlertDialog.Builder(activity)
