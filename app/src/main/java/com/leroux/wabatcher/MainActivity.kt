@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
             if (!copyUriToFile(u, f)) { Toast.makeText(this, "Gagal baca video.", Toast.LENGTH_LONG).show(); return@let }
             when (mode) {
                 1 -> convertVideoToGif(f)
+                4 -> showGifOrSoundDialog(f)
                 2 -> createSoundClip(f, null, true)
                 3 -> { pendingVideoForAudio = f; pickAudioForClip.launch(arrayOf("audio/mp4", "audio/aac", "video/mp4")) }
                 else -> showVideoActionDialog(f, null)
@@ -304,8 +305,7 @@ class MainActivity : AppCompatActivity() {
         UiStyle.styleBtn(findViewById(R.id.btnViewPack), UiStyle.MUTED, radiusDp = 8)
         UiStyle.styleBtn(findViewById(R.id.btnRefreshFloating), UiStyle.MUTED)
         UiStyle.styleBtn(findViewById(R.id.btnSelectBatch), UiStyle.INDIGO)
-        UiStyle.styleBtn(findViewById(R.id.btnVideoToGif), UiStyle.MUTED)
-        UiStyle.styleBtn(findViewById(R.id.btnSoundClip), UiStyle.AMBER, "#1E1400")
+        UiStyle.styleBtn(findViewById(R.id.btnVideoToGif), UiStyle.AMBER, "#1E1400")
         UiStyle.styleBtn(findViewById(R.id.btnPhotoSound), "#1E293B", "#FDE68A", 12, UiStyle.AMBER)
         UiStyle.styleBtn(findViewById(R.id.btnAddToWa), UiStyle.WA_GREEN, "#062A13")
         UiStyle.styleBtn(findViewById(R.id.btnClearPack), UiStyle.INPUT, "#FCA5A5", 10, UiStyle.DANGER)
@@ -366,19 +366,10 @@ class MainActivity : AppCompatActivity() {
             pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         findViewById<Button>(R.id.btnVideoToGif).setOnClickListener {
-            videoPickMode = 1
+            videoPickMode = 4
             pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
         }
-        findViewById<Button>(R.id.btnSoundClip).setOnClickListener {
-            videoPickMode = 2
-            pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-        }
-        findViewById<Button>(R.id.btnSoundClip).setOnLongClickListener {
-            videoPickMode = 3
-            pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-            true
-        }
-        findViewById<Button>(R.id.btnPhotoSound).setOnClickListener {
+findViewById<Button>(R.id.btnPhotoSound).setOnClickListener {
             pickPhotoForSound.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         findViewById<Button>(R.id.btnAddToWa).setOnClickListener {
@@ -657,10 +648,30 @@ class MainActivity : AppCompatActivity() {
         }.show()
     }
 
+    private fun showGifOrSoundDialog(file: File) {
+        val opts = arrayOf(
+            "GIF Bersuara (MP4 <=9.5d ke WA)",
+            "GIF Bisu (.gif ke Galeri)",
+            "GIF Bersuara + Ganti Audio (M4A/AAC)"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Pilih Output GIF")
+            .setItems(opts) { _, w ->
+                when (w) {
+                    0 -> createSoundClip(file, null, true)
+                    1 -> convertVideoToGif(file)
+                    2 -> {
+                        pendingVideoForAudio = file
+                        pickAudioForClip.launch(arrayOf("audio/mp4", "audio/aac", "video/mp4"))
+                    }
+                }
+            }.show()
+    }
+
     private fun showVideoActionDialog(file: File, slot: SlotHolder?) {
         val opts = arrayOf(
-            if (slot != null) (if (slot.isMuted) "Nyalakan Suara Preview" else "Bisukan Suara Preview") else "Potong & Kirim ke WA (<=9.5d)",
-            "Klip Bersuara + Ganti Audio (M4A/AAC)", "Ubah jadi GIF (Simpan Galeri)",
+            if (slot != null) (if (slot.isMuted) "Nyalakan Suara Preview" else "Bisukan Suara Preview") else "GIF Bersuara (MP4 <=9.5d)",
+            "GIF Bersuara + Ganti Audio (M4A/AAC)", "Ubah jadi GIF (Simpan Galeri)",
             "Edit Frame di Meme Studio", "Ambil Frame jadi Stiker", "Kirim Video Bersuara ke WA"
         )
         AlertDialog.Builder(this).setTitle("${file.name} (MP4)").setItems(opts) { _, w ->

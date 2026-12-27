@@ -6,7 +6,7 @@
 - **Patch Notes Bilingual (ID / EN):** Info pembaruan tersedia dalam Bahasa Indonesia & Inggris (otomatis tampil sekali setelah update & bisa dibuka lewat tombol **Patch**).
 - **Alur Bebas & Lebih Praktis:** Bisa langsung upload foto/video dulu; Nama Paket baru wajib saat kirim ke WhatsApp, dan Deskripsi sekarang opsional.
 - **Append-Safe & Lihat Paket:** Tambah stiker tidak menimpa stiker lama. Ketuk **Lihat** atau angka `X/30` untuk cek & hapus stiker satuan.
-- **Tombol Langsung Tanpa Menu Berulang:** `Foto Stiker`, `Video ke GIF`, dan `Klip Bersuara` (otomatis potong <=9.5 detik & langsung share ke WA; tahan lama untuk ganti audio M4A/AAC).
+- **Tombol Langsung Tanpa Menu Berulang:** `Foto Stiker` dan `GIF / Bersuara` (tombol Klip dihapus; pilih GIF Bersuara MP4 <=9.5d ke WA, GIF Bisu `.gif`, atau ganti audio M4A/AAC).
 - **Dukungan Link Sosmed & Pinterest:** Format gambar dari Pinterest/AVIF dinormalisasi otomatis ke PNG. Link teks dari IG/TikTok/Pinterest/FB menyediakan tombol **Buka Link** & **Salin Link**.
 - **Lapor Bug ke GitHub:** Tombol **Lapor** di header + deteksi crash otomatis untuk mengirim laporan langsung ke GitHub Issues.
 

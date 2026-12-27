@@ -31,7 +31,7 @@ object UpdateHelper {
         "• Patch notes bilingual (Bahasa Indonesia & Inggris), tampil 1x setelah update dan lewat tombol Patch.\n" +
         "• Upload bebas dulu! Nama Paket baru wajib saat kirim ke WA, Deskripsi opsional.\n" +
         "• Tambah stiker tidak menimpa isi lama + tombol Lihat / X/30 untuk hapus satuan.\n" +
-        "• Tombol terpisah: Foto Stiker, Video ke GIF, dan Klip Bersuara (potong <=9.5d & langsung kirim ke WA; tahan lama buat ganti audio M4A/AAC).\n" +
+        "• Tombol terpisah: Foto Stiker & GIF / Bersuara (tombol Klip digabung: GIF Bersuara MP4 <=9.5d ke WA, GIF Bisu .gif, atau ganti audio M4A/AAC).\n" +
         "• Support gambar Pinterest/AVIF (otomatis konversi PNG) & dialog link sosmed lebih pintar.\n" +
         "• Tombol Lapor Bug + deteksi crash otomatis ke GitHub Issues."
 
@@ -41,7 +41,7 @@ object UpdateHelper {
         "• Bilingual patch notes (Indonesian & English), shown once after updating and via the Patch button.\n" +
         "• Upload-first workflow: Pack Name is only required on WhatsApp export; Description is optional.\n" +
         "• Append-safe packs + pack viewer (Lihat / X/30) to inspect and delete individual stickers.\n" +
-        "• Direct buttons: Foto Stiker, Video ke GIF, and Klip Bersuara (auto-trim <=9.5s & share to WA; long-press to swap audio with M4A/AAC).\n" +
+        "• Direct buttons: Foto Stiker & GIF / Bersuara (Clip button merged: GIF with Sound MP4 <=9.5s to WA, silent .gif, or swap audio with M4A/AAC).\n" +
         "• Pinterest/AVIF normalization to PNG & improved social link dialog.\n" +
         "• Built-in Bug Report button + automatic crash capture to GitHub Issues."
 
