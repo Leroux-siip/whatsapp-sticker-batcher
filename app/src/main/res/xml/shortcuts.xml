@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_sticker"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_gallery"
+        android:shortcutShortLabel="@string/sc_sticker_short"
+        android:shortcutLongLabel="@string/sc_sticker_long">
+        <intent
+            android:action="com.leroux.wabatcher.ACTION_QUICK_STICKER"
+            android:targetPackage="com.leroux.wabatcher"
+            android:targetClass="com.leroux.wabatcher.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_gif"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_media_play"
+        android:shortcutShortLabel="@string/sc_gif_short"
+        android:shortcutLongLabel="@string/sc_gif_long">
+        <intent
+            android:action="com.leroux.wabatcher.ACTION_QUICK_GIF"
+            android:targetPackage="com.leroux.wabatcher"
+            android:targetClass="com.leroux.wabatcher.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_meme"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_edit"
+        android:shortcutShortLabel="@string/sc_meme_short"
+        android:shortcutLongLabel="@string/sc_meme_long">
+        <intent
+            android:action="com.leroux.wabatcher.ACTION_QUICK_MEME"
+            android:targetPackage="com.leroux.wabatcher"
+            android:targetClass="com.leroux.wabatcher.MainActivity" />
+    </shortcut>
+</shortcuts>

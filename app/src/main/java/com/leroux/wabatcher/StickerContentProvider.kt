@@ -40,20 +40,25 @@ class StickerContentProvider : ContentProvider() {
             "sticker_pack_publisher_email", "sticker_pack_publisher_website",
             "sticker_pack_privacy_policy_website", "sticker_pack_license_agreement_website",
             "image_data_version", "avoid_cache", "animated_sticker_pack"
-        )
+        ) + WaHooks.extraMetadataColumns()
         val cursor = MatrixCursor(cols)
         val prefs = ctx.getSharedPreferences("packs_meta", Context.MODE_PRIVATE)
         val ids = if (targetId != null && targetId != "metadata") listOf(targetId)
         else (1..10).map { "paket_$it" }
 
         for (id in ids) {
+            if (!id.matches(Regex("""^paket_(?:[1-9]|10)$"""))) continue
             val dir = File(ctx.filesDir, "packs/$id")
             val files = dir.listFiles()?.filter { it.extension == "webp" }?.sortedBy { it.name } ?: emptyList()
             if (files.size >= 3) {
                 val name = prefs.getString("${id}_name", "")?.trim().orEmpty().ifEmpty { id }
                 val desc = prefs.getString("${id}_desc", "")?.trim().orEmpty().ifEmpty { "WA Sticker Batcher" }
                 val ver = prefs.getInt("${id}_ver", 1).toString()
-                cursor.addRow(arrayOf(id, name, desc, files.first().name, "", "", "", "", "", "", ver, 0, 0))
+                val anim = if (WaHooks.isAnimatedPack(ctx, id)) 1 else 0
+                val row: Array<Any> = arrayOf<Any>(
+                    id, name, desc, files.first().name, "", "", "", "", "", "", ver, 0, anim
+                ) + WaHooks.extraMetadataValues()
+                cursor.addRow(row)
             }
         }
         return cursor
@@ -61,6 +66,7 @@ class StickerContentProvider : ContentProvider() {
 
     private fun buildStickersCursor(ctx: Context, packId: String): Cursor {
         val cursor = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji"))
+        if (!packId.matches(Regex("""^paket_(?:[1-9]|10)$"""))) return cursor
         val dir = File(ctx.filesDir, "packs/$packId")
         val files = dir.listFiles()?.filter { it.extension == "webp" }?.sortedBy { it.name } ?: emptyList()
         for (f in files) cursor.addRow(arrayOf(f.name, "\uD83D\uDE02"))
@@ -71,8 +77,8 @@ class StickerContentProvider : ContentProvider() {
         val ctx = context ?: return null
         val segs = uri.pathSegments
         if (segs.size >= 3 && segs[0] == "stickers_asset") {
-            val file = File(ctx.filesDir, "packs/${segs[1]}/${segs[2]}")
-            if (file.exists()) return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            val file = WaHooks.safeResolvePackFile(ctx, segs[1], segs[2]) ?: return null
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
         return null
     }

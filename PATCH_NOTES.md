@@ -1,5 +1,6 @@
 ## Bahasa Indonesia
 ### Yang Baru di Rilis Ini
+- **Hook WA Business, App Shortcuts & Backup ZIP:** Export/share kini mendukung WhatsApp Business & app lain (Telegram/Discord/Drive). Tambah App Shortcuts (tahan lama ikon app), terima menu *Edit dengan...*, dan tombol **Backup .zip** di dialog **Lihat**. Optimisasi memori (`onTrimMemory`) & binary Rust lebih ramping.
 - **Keystore Tetap & Update Langsung:** Semua build berikutnya memakai tanda tangan tetap agar update bisa langsung menimpa tanpa uninstall (*khusus pindah dari APK lama, uninstall 1x dulu*). Cek update + patch notes kini langsung muncul tiap buka app.
 - **Foto/Meme + Suara (Bahan Sound Sticker):** Gabungkan foto statis atau hasil Meme Studio dengan audio MP3/M4A/AAC/OGG atau suara dari video MP4 menjadi klip `512x512` (<=9.5 detik), otomatis tersimpan di Galeri & langsung share ke WhatsApp.
 - **Update Langsung di Aplikasi (In-App Updater):** Cek versi terbaru dari GitHub Releases, unduh APK dengan progress bar, lalu langsung update tanpa buka browser.
@@ -14,6 +15,7 @@
 
 ## English
 ### What's New in This Release
+- **WA Business Hooks, App Shortcuts & ZIP Backup:** Export/share now supports WhatsApp Business and other apps (Telegram/Discord/Drive). Added App Shortcuts (long-press icon), *Edit with...* intent handling, and **Backup .zip** in the pack viewer. Added `onTrimMemory` cleanup & leaner Rust release builds.
 - **Consistent Signing & Instant Update Notes:** All future builds share a fixed keystore so updates overwrite smoothly without uninstalling (*one-time reinstall required from older randomly-signed builds*). Update & patch notes now appear right on app launch.
 - **Photo/Meme + Sound (Sound Sticker Clip):** Combine any static photo or Meme Studio canvas with MP3/M4A/AAC/OGG audio or sound extracted from an MP4 video into a `512x512` clip (<=9.5s), auto-saved to Gallery and shared directly to WhatsApp.
 - **In-App Updater:** Check the latest version from GitHub Releases, download the APK with a progress bar, and launch the Android installer directly.

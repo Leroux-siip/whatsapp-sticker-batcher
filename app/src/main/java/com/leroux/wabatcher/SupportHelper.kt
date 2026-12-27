@@ -156,7 +156,7 @@ object SupportHelper {
             setPadding(0, marginPx * 2, 0, marginPx)
         }
         val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(note); addView(scroll) }
-        val dlg = AlertDialog.Builder(activity).setTitle(packTitle).setView(root).setNegativeButton("Tutup", null).create()
+        val dlg = AlertDialog.Builder(activity).setTitle(packTitle).setView(root).setNeutralButton("Backup .zip") { _, _ -> val zip = WaHooks.exportPackAsZip(activity, packDir, packTitle); if (zip != null) WaHooks.shareFileSmart(activity, zip, "application/zip") else Toast.makeText(activity, "Gagal membuat arsip ZIP.", Toast.LENGTH_SHORT).show() }.setNegativeButton("Tutup", null).create()
 
         files.forEach { file ->
             val iv = ImageView(activity).apply {

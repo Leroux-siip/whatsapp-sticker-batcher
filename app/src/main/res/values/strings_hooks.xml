@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_sticker_short">Stiker</string>
+    <string name="sc_sticker_long">Buat Stiker Cepat</string>
+    <string name="sc_gif_short">Ke GIF</string>
+    <string name="sc_gif_long">Video ke GIF</string>
+    <string name="sc_meme_short">Meme</string>
+    <string name="sc_meme_long">Buka Meme Studio</string>
+</resources>

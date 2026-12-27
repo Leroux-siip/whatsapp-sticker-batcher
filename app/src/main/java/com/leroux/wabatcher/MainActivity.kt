@@ -192,14 +192,41 @@ class MainActivity : AppCompatActivity() {
     private fun handleIncomingIntent(i: Intent?) {
         if (i == null) return
         val action = i.action ?: return
+        when (action) {
+            WaHooks.ACTION_QUICK_STICKER -> {
+                switchTab(false)
+                pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                i.action = Intent.ACTION_MAIN
+                return
+            }
+            WaHooks.ACTION_QUICK_GIF -> {
+                switchTab(false)
+                videoPickMode = 1
+                pickVideoOnly.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                i.action = Intent.ACTION_MAIN
+                return
+            }
+            WaHooks.ACTION_QUICK_MEME -> {
+                switchTab(true)
+                i.action = Intent.ACTION_MAIN
+                return
+            }
+        }
+        if (action == Intent.ACTION_EDIT) {
+            val uri = i.data ?: getStreamUri(i)
+            if (uri != null) { switchTab(false); handlePickedUris(listOf(uri)) }
+            i.action = Intent.ACTION_MAIN
+            return
+        }
         if (action == Intent.ACTION_SEND) {
             val type = i.type?.lowercase() ?: ""
             if (type == "text/plain") {
                 val txt = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
                 val cleanUrl = SupportHelper.extractFirstUrl(txt)
-                txtStatus.text = "Link diterima: ${(cleanUrl ?: txt).take(60)}"
+                val platform = WaHooks.detectSocialPlatform(cleanUrl)
+                txtStatus.text = "Link $platform diterima: ${(cleanUrl ?: txt).take(55)}"
                 val builder = AlertDialog.Builder(this)
-                    .setTitle("Link Sosmed Diterima")
+                    .setTitle("Link $platform Diterima")
                     .setMessage("Aplikasi 100% offline belum bisa download langsung dari link IG / TikTok / Pinterest / FB:\n\n$txt\n\nUnduh dulu foto/videonya lewat browser atau app aslinya, lalu pilih/share filenya ke sini.")
                     .setPositiveButton("Pilih Galeri") { _, _ ->
                         pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -421,13 +448,7 @@ findViewById<Button>(R.id.btnPhotoSound).setOnClickListener {
     }
 
     private fun launchWaStickerIntent(packId: String, name: String) {
-        val i = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
-            putExtra("sticker_pack_id", packId)
-            putExtra("sticker_pack_authority", "com.leroux.wabatcher.stickerprovider")
-            putExtra("sticker_pack_name", name)
-        }
-        try { startActivityForResult(i, 200) }
-        catch (_: Exception) { Toast.makeText(this, "WhatsApp tidak ditemukan.", Toast.LENGTH_LONG).show() }
+        WaHooks.launchPackExport(this, packId, name)
     }
 
     private fun setupMemeStudio() {
@@ -494,6 +515,20 @@ findViewById<Button>(R.id.btnPhotoSound).setOnClickListener {
 
     override fun onResume() { super.onResume(); if (tabSticker.visibility == View.VISIBLE) setupFloatingShowcase(false) }
     override fun onPause() { super.onPause(); savePackMeta(); slots.forEach { releasePlayer(it); it.loadedKey = "" } }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            slots.forEach { releasePlayer(it); it.loadedKey = "" }
+            runCatching { Glide.get(this).clearMemory() }
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        slots.forEach { releasePlayer(it); it.loadedKey = "" }
+        runCatching { Glide.get(this).clearMemory() }
+    }
+
     override fun onDestroy() { slots.forEach { releasePlayer(it) }; super.onDestroy() }
 
     private fun initFloatingSlots() {
@@ -811,9 +846,7 @@ findViewById<Button>(R.id.btnPhotoSound).setOnClickListener {
     }
 
     private fun shareFileToWhatsApp(file: File, mime: String) {
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        val i = Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); setPackage("com.whatsapp") }
-        try { startActivity(i) } catch (_: Exception) { i.setPackage(null); startActivity(Intent.createChooser(i, "Kirim")) }
+        WaHooks.shareFileSmart(this, file, mime)
     }
 
     private fun copyUriToFile(uri: Uri, target: File): Boolean = try {
