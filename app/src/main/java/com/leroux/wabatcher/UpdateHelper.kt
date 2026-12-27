@@ -23,7 +23,7 @@ object UpdateHelper {
     private const val KEY_LANG = "patch_lang"
     private const val KEY_LAST_VER = "last_seen_version"
     private const val KEY_LAST_CHECK = "last_update_check"
-    private const val CHECK_COOLDOWN_MS = 6L * 3600L * 1000L
+    private const val CHECK_COOLDOWN_MS = 30_000L
 
     private const val NOTES_ID =
         "• Foto/Meme + Suara: gabungkan foto/meme dengan MP3/M4A/video MP4 jadi klip 512x512 (<=9.5d) siap buat Sound Sticker WA.\n" +
@@ -173,9 +173,9 @@ object UpdateHelper {
         return section.ifEmpty { if (isEn) NOTES_EN else NOTES_ID }
     }
 
-    fun checkForUpdate(activity: Activity, silent: Boolean) {
+    fun checkForUpdate(activity: Activity, silent: Boolean, showWhatsNewIfLatest: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (silent && now - prefs(activity).getLong(KEY_LAST_CHECK, 0L) < CHECK_COOLDOWN_MS) return
+        if (silent && now - prefs(activity).getLong(KEY_LAST_CHECK, 0L) < CHECK_COOLDOWN_MS) { if (showWhatsNewIfLatest) showWhatsNewIfUpdated(activity); return }
         if (!silent) Toast.makeText(activity, "Mengecek update terbaru...", Toast.LENGTH_SHORT).show()
 
         Thread {
@@ -185,11 +185,14 @@ object UpdateHelper {
                 if (!alive(activity)) return@runOnUiThread
                 if (info == null) {
                     if (!silent) Toast.makeText(activity, "Gagal cek update. Pastikan internet aktif.", Toast.LENGTH_LONG).show()
+                    else if (showWhatsNewIfLatest) showWhatsNewIfUpdated(activity)
                     return@runOnUiThread
                 }
                 val cur = currentVersionName(activity)
                 if (isNewerVersion(info.tag, cur)) {
                     showPatchNotesDialog(activity, release = info)
+                } else if (showWhatsNewIfLatest) {
+                    showWhatsNewIfUpdated(activity)
                 } else if (!silent) {
                     Toast.makeText(activity, "Sudah versi terbaru (v$cur)!", Toast.LENGTH_SHORT).show()
                 }

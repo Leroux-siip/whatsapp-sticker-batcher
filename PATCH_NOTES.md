@@ -1,5 +1,6 @@
 ## Bahasa Indonesia
 ### Yang Baru di Rilis Ini
+- **Keystore Tetap & Update Langsung:** Semua build berikutnya memakai tanda tangan tetap agar update bisa langsung menimpa tanpa uninstall (*khusus pindah dari APK lama, uninstall 1x dulu*). Cek update + patch notes kini langsung muncul tiap buka app.
 - **Foto/Meme + Suara (Bahan Sound Sticker):** Gabungkan foto statis atau hasil Meme Studio dengan audio MP3/M4A/AAC/OGG atau suara dari video MP4 menjadi klip `512x512` (<=9.5 detik), otomatis tersimpan di Galeri & langsung share ke WhatsApp.
 - **Update Langsung di Aplikasi (In-App Updater):** Cek versi terbaru dari GitHub Releases, unduh APK dengan progress bar, lalu langsung update tanpa buka browser.
 - **Patch Notes Bilingual (ID / EN):** Info pembaruan tersedia dalam Bahasa Indonesia & Inggris (otomatis tampil sekali setelah update & bisa dibuka lewat tombol **Patch**).
@@ -13,6 +14,7 @@
 
 ## English
 ### What's New in This Release
+- **Consistent Signing & Instant Update Notes:** All future builds share a fixed keystore so updates overwrite smoothly without uninstalling (*one-time reinstall required from older randomly-signed builds*). Update & patch notes now appear right on app launch.
 - **Photo/Meme + Sound (Sound Sticker Clip):** Combine any static photo or Meme Studio canvas with MP3/M4A/AAC/OGG audio or sound extracted from an MP4 video into a `512x512` clip (<=9.5s), auto-saved to Gallery and shared directly to WhatsApp.
 - **In-App Updater:** Check the latest version from GitHub Releases, download the APK with a progress bar, and launch the Android installer directly.
 - **Bilingual Patch Notes (ID / EN):** Release notes are available in Indonesian and English (shown once after updating and anytime via the **Patch** button).

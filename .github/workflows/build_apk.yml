@@ -20,6 +20,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Restore Fixed Signing Keystore
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::error::Secret DEBUG_KEYSTORE_B64 belum diset!"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | head -n 5
+
       - name: Setup Rust & Android Targets (Android 5-16)
         uses: dtolnay/rust-toolchain@stable
         with:

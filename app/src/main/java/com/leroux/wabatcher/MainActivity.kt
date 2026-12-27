@@ -147,8 +147,8 @@ class MainActivity : AppCompatActivity() {
         handleIncomingIntent(intent)
         Thread { SupportHelper.cleanTempCache(this) }.start()
         checkPendingCrashPrompt()
-        if (SupportHelper.getPendingCrash(this) == null && !UpdateHelper.showWhatsNewIfUpdated(this)) {
-            UpdateHelper.checkForUpdate(this, silent = true)
+        if (SupportHelper.getPendingCrash(this) == null) {
+            UpdateHelper.checkForUpdate(this, silent = true, showWhatsNewIfLatest = true)
         }
     }
 
