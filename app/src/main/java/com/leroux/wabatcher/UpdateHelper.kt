@@ -26,7 +26,7 @@ object UpdateHelper {
     private const val CHECK_COOLDOWN_MS = 30_000L
 
     private const val NOTES_ID =
-        "• Perbaikan build StickerContentProvider & optimisasi akhir lintas-versi.\n" +
+        "• Perbaikan build StickerContentProvider & UpdateHelper, serta optimisasi akhir lintas-versi.\n" +
         "• Optimisasi Android 16 & siap Android 17+: 16 KB page alignment (Rust), useLegacyPackaging false, Edge-to-Edge WindowInsets, dan Predictive Back.\n" +
         "• Foto Stiker batch & Video ke GIF otomatis 1 klik (auto-skip intro gelap).\n" +
         "• Foto/Meme + Suara: gabungkan foto/meme dengan MP3/M4A/AAC/OGG atau suara MP4 jadi klip 512x512 (<=9.5d) bahan Sound Sticker WA.\n" +
@@ -34,12 +34,16 @@ object UpdateHelper {
         "• Keystore tetap, cek update + patch notes otomatis saat buka app (ID/EN), serta optimisasi memori onTrimMemory + Glide."
 
     private const val NOTES_EN =
-        "• Fixed StickerContentProvider build error and finalized cross-version optimizations.\n" +
+        "• Fixed StickerContentProvider & UpdateHelper build errors and finalized cross-version optimizations.\n" +
         "• Android 16 optimization & Android 17+ readiness: 16 KB page alignment (Rust), useLegacyPackaging false, Edge-to-Edge WindowInsets, and Predictive Back.\n" +
         "• Batch Foto Stiker & 1-tap automatic Video ke GIF (auto-skips dark intros).\n" +
         "• Photo/Meme + Sound: combine any photo/meme with MP3/M4A/AAC/OGG or MP4 audio into a 512x512 clip (<=9.5s) ready for WhatsApp Sound Stickers.\n" +
         "• WA Business hooks, App Shortcuts, Edit with... intent, multi-app share (Telegram/Discord/Drive), and .zip pack backup.\n" +
         "• Fixed signing keystore, instant launch update & bilingual patch notes check, plus onTrimMemory + Glide cleanup."
+
+    data class ReleaseInfo(val tag: String, val body: String, val apkUrl: String?, val pageUrl: String)
+
+    @Suppress("DEPRECATION")
     fun currentVersionName(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.2.0"
     } catch (_: Exception) { "2.2.0" }
